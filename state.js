@@ -1,4 +1,17 @@
 // Core Game Logic & State Management for EPHEMERE (儚い) - Constellation Link Edition
+import { asset } from './assets.js';
+
+/** Bump when the persisted shape changes, then migrate in load(). */
+export const SAVE_VERSION = 2;
+export const SAVE_KEY = 'ephemere_save';
+
+/** Finite number -> non-negative integer, else the fallback. Guards load(). */
+function nonNegInt(value, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return Math.floor(n);
+}
+
 export class GameState {
   constructor() {
     this.memoryShards = 0;
@@ -13,6 +26,7 @@ export class GameState {
     this.bossAttackTimer = 9.0;
 
     this.resonance = 0;
+    // Ultimate charge requirement; recomputed per depth in setupBossForDepth().
     this.resonanceMax = 100;
 
     // Transcendence Roguelike Prestige (追憶昇華システム)
@@ -53,6 +67,7 @@ export class GameState {
         icon: '✨',
         lvl: 1,
         cost: 20,
+        baseCost: 20,
         mult: 1.6
       },
       chainAffinity: {
@@ -62,6 +77,7 @@ export class GameState {
         icon: '🌌',
         lvl: 1,
         cost: 40,
+        baseCost: 40,
         mult: 1.8
       },
       loopMastery: {
@@ -71,6 +87,7 @@ export class GameState {
         icon: '💫',
         lvl: 1,
         cost: 50,
+        baseCost: 50,
         mult: 1.9
       },
       stardustHarvest: {
@@ -80,6 +97,7 @@ export class GameState {
         icon: '💎',
         lvl: 1,
         cost: 35,
+        baseCost: 35,
         mult: 1.7
       },
       aegisResonance: {
@@ -89,6 +107,7 @@ export class GameState {
         icon: '🛡️',
         lvl: 1,
         cost: 60,
+        baseCost: 60,
         mult: 2.0
       }
     };
@@ -165,7 +184,7 @@ export class GameState {
       {
         name: '忘却の巨神・オブリビオン',
         title: '黄昏第1層 · 忘却の守護者',
-        avatar: '/assets/character_boss.png',
+        avatar: asset('character_boss.webp'),
         baseHp: 1200,
         reward: 160,
         attackTime: 9.0
@@ -173,7 +192,7 @@ export class GameState {
       {
         name: '白昼夢の影・エコー',
         title: '黄昏第2層 · 迷える彷徨人',
-        avatar: '/assets/character_echo.png',
+        avatar: asset('character_echo.webp'),
         baseHp: 3800,
         reward: 450,
         attackTime: 8.5
@@ -181,7 +200,7 @@ export class GameState {
       {
         name: '薄暮のステラ・ルミナス',
         title: '黄昏第3層 · 割れた硝子の女神',
-        avatar: '/assets/character_boss2.png',
+        avatar: asset('character_boss2.webp'),
         baseHp: 9500,
         reward: 1100,
         attackTime: 7.5
@@ -189,7 +208,7 @@ export class GameState {
       {
         name: '永久の黄昏・ネビュラ',
         title: '黄昏深層 · 宇宙の残滓',
-        avatar: '/assets/character_boss.png',
+        avatar: asset('character_boss.webp'),
         baseHp: 28000,
         reward: 3200,
         attackTime: 6.8
@@ -222,7 +241,36 @@ export class GameState {
     if (this.relics[0].unlocked) baseDmg *= 1.3;
     if (this.relics[2].unlocked) shardMult *= 1.5;
 
-    return { baseDmg, chainPow, loopPow, shardMult, delayBonus };
+    // 砕かれた砂時計: skill cooldowns -30%. Previously advertised but never read,
+    // so unlocking it granted nothing.
+    const hourglass = this.relics.find((r) => r.id === 'relic_hourglass');
+    const cdMultiplier = hourglass && hourglass.unlocked ? 0.7 : 1.0;
+
+    return { baseDmg, chainPow, loopPow, shardMult, delayBonus, cdMultiplier };
+  }
+
+  /**
+   * Effective cooldown in ms for a skill, after relic effects.
+   * Callers must use this instead of reading `skill.cd` directly so the
+   * hourglass relic actually applies.
+   */
+  skillCooldownMs(key) {
+    const sk = this.skills[key];
+    if (!sk) return 0;
+    return Math.round(sk.cd * this.calcStats().cdMultiplier);
+  }
+
+  /**
+   * Resonance needed to fire 儚き絶唱 at the current depth.
+   *
+   * The ultimate deals a flat percentage of boss max HP, while boss HP grows
+   * 1.5x per cycle. With a constant 100-point requirement, one ultimate every
+   * few turns cleared any depth. Scaling the charge requirement with the boss
+   * keeps the ultimate a punctuation mark instead of the whole strategy.
+   */
+  resonanceRequirement() {
+    const cycles = Math.floor((this.depth - 1) / this.bosses.length);
+    return Math.round(100 * Math.pow(1.35, cycles));
   }
 
   calcTranscendenceGain() {
@@ -241,7 +289,9 @@ export class GameState {
     this.spiritLevel = 1;
     for (let k in this.upgrades) {
       this.upgrades[k].lvl = 1;
-      this.upgrades[k].cost = 20;
+      // Reset to each upgrade's own starting price. A flat 20 here made every
+      // long-term upgrade as cheap as the first one after a single prestige.
+      this.upgrades[k].cost = this.upgrades[k].baseCost;
     }
     this.setupBossForDepth();
     this.save();
@@ -249,16 +299,22 @@ export class GameState {
   }
 
   save() {
+    // Bumping SAVE_VERSION is how a future schema change becomes a deliberate
+    // migration instead of silently corrupting existing saves.
     const data = {
+      saveVersion: SAVE_VERSION,
       memoryShards: this.memoryShards,
       depth: this.depth,
       spiritLevel: this.spiritLevel,
+      // Prestige state: without these the whole rogue-lite loop was wiped on reload.
+      astralSeeds: this.astralSeeds,
+      perks: this.perks,
       upgrades: this.upgrades,
       relics: this.relics,
       lore: this.lore
     };
     try {
-      localStorage.setItem('ephemere_save', JSON.stringify(data));
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     } catch (e) {
       console.warn('Save failed', e);
     }
@@ -266,40 +322,70 @@ export class GameState {
 
   load() {
     try {
-      const raw = localStorage.getItem('ephemere_save');
+      const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.memoryShards !== undefined) this.memoryShards = parsed.memoryShards;
-        if (parsed.depth !== undefined) this.depth = parsed.depth;
-        if (parsed.spiritLevel !== undefined) this.spiritLevel = parsed.spiritLevel;
-        if (parsed.upgrades) {
-          for (let k in parsed.upgrades) {
-            if (this.upgrades[k]) {
-              this.upgrades[k].lvl = parsed.upgrades[k].lvl;
-              this.upgrades[k].cost = parsed.upgrades[k].cost;
-            }
+        if (!parsed || typeof parsed !== 'object') throw new Error('save data is not an object');
+
+        this.memoryShards = nonNegInt(parsed.memoryShards, this.memoryShards);
+        this.depth = Math.max(1, nonNegInt(parsed.depth, this.depth));
+        this.spiritLevel = Math.max(1, nonNegInt(parsed.spiritLevel, this.spiritLevel));
+        this.astralSeeds = nonNegInt(parsed.astralSeeds, this.astralSeeds);
+
+        // Perks: keyed by id, level clamped to an integer >= 0. Old saves have
+        // no perks at all, so they stay at their constructor defaults (rank 0).
+        if (parsed.perks && typeof parsed.perks === 'object') {
+          for (const id in this.perks) {
+            const saved = parsed.perks[id];
+            if (saved) this.perks[id].lvl = nonNegInt(saved.lvl, this.perks[id].lvl);
           }
         }
-        if (parsed.relics) {
-          parsed.relics.forEach((r, idx) => {
-            if (this.relics[idx]) this.relics[idx].unlocked = r.unlocked;
-          });
+
+        // Upgrades: level and cost must be usable numbers or calcStats() yields
+        // NaN and every hit deals nothing.
+        if (parsed.upgrades && typeof parsed.upgrades === 'object') {
+          for (const k in this.upgrades) {
+            const saved = parsed.upgrades[k];
+            if (!saved) continue;
+            this.upgrades[k].lvl = Math.max(1, nonNegInt(saved.lvl, this.upgrades[k].lvl));
+            this.upgrades[k].cost = Math.max(1, nonNegInt(saved.cost, this.upgrades[k].cost));
+          }
         }
-        if (parsed.lore) {
-          parsed.lore.forEach((l, idx) => {
-            if (this.lore[idx]) this.lore[idx].unlocked = l.unlocked;
-          });
+
+        // Relics/lore are matched by id rather than array position, so
+        // reordering the tables no longer remaps a player's unlocks.
+        if (Array.isArray(parsed.relics)) {
+          for (const saved of parsed.relics) {
+            const match = this.relics.find((r) => r.id === saved.id);
+            if (match) match.unlocked = !!saved.unlocked;
+          }
+        }
+        if (Array.isArray(parsed.lore)) {
+          for (const saved of parsed.lore) {
+            const match = this.lore.find((l) => l.depth === saved.depth);
+            if (match) match.unlocked = !!saved.unlocked;
+          }
         }
       }
     } catch (e) {
-      console.warn('Load failed', e);
+      // A corrupt or too-old save must not brick the game: start a clean run.
+      console.warn('Load failed, starting a fresh world:', e);
+      this.memoryShards = 0;
+      this.depth = 1;
+      this.spiritLevel = 1;
     }
     this.setupBossForDepth();
   }
 
   reset() {
-    localStorage.removeItem('ephemere_save');
-    location.reload();
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch (e) {
+      console.warn('Reset failed', e);
+    }
+    if (typeof location !== 'undefined' && typeof location.reload === 'function') {
+      location.reload();
+    }
   }
 
   setupBossForDepth() {
@@ -312,5 +398,6 @@ export class GameState {
     this.bossAttackMax = (bossData.attackTime || 8.0) + stats.delayBonus;
     this.bossAttackTimer = this.bossAttackMax;
     this.resonance = 0;
+    this.resonanceMax = this.resonanceRequirement();
   }
 }

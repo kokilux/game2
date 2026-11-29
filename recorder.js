@@ -37,7 +37,15 @@ export class GameRecorder {
       </select>
     `;
 
-    document.getElementById('app-container').appendChild(container);
+    // The recorder is decorative tooling, so never let it take the game down:
+    // #app-container was renamed to #web-game-wrapper in the 3-column rewrite and
+    // this line used to throw before the game had even started.
+    const host = this.appContainer || document.getElementById('web-game-wrapper') || document.body;
+    if (!host) {
+      console.warn('Recorder: no mount point found, controls not mounted');
+      return;
+    }
+    host.appendChild(container);
 
     this.recordBtn = document.getElementById('btn-toggle-record');
     this.statusBadge = document.getElementById('rec-status-badge');
@@ -57,7 +65,8 @@ export class GameRecorder {
   }
 
   applyCameraAngle(angle) {
-    const main = document.getElementById('main-content');
+    // #main-content does not exist; the 3-column workspace is the element to frame.
+    const main = document.getElementById('web-battle-workspace');
     if (!main) return;
     if (angle === 'cinematic') {
       main.style.transition = 'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)';
@@ -71,61 +80,79 @@ export class GameRecorder {
     }
   }
 
+  /**
+   * Record the actual game.
+   *
+   * The previous implementation captured #ambient-canvas via captureStream(),
+   * i.e. the background starfield only -- the UI, the dial and the boss never
+   * appeared. Prefer getDisplayMedia (the player picks this tab), and refuse to
+   * pretend otherwise if the browser cannot deliver a usable stream.
+   */
   async startRecording(angle = 'portrait') {
-    try {
-      this.applyCameraAngle(angle);
+    const wantsAudio = true;
 
-      // Create stream from the ambient visualizer canvas + combined canvas if supported
-      const ambientCanvas = document.getElementById('ambient-canvas');
-      let stream = null;
-
-      if (ambientCanvas && ambientCanvas.captureStream) {
-        stream = ambientCanvas.captureStream(30);
-      } else if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-      }
-
-      if (!stream) {
-        alert('動画キャプチャ機能の準備ができました。録画開始します。');
-      }
-
-      this.recordedChunks = [];
-      let options = { mimeType: 'video/webm;codecs=vp9' };
-      if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-        options = { mimeType: 'video/webm' };
-      }
-
-      if (stream) {
-        this.mediaRecorder = new MediaRecorder(stream, options);
-        this.mediaRecorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) {
-            this.recordedChunks.push(e.data);
-          }
-        };
-
-        this.mediaRecorder.onstop = () => {
-          this.saveRecordingBlob();
-        };
-
-        this.mediaRecorder.start(100);
-      }
-
-      this.isRecording = true;
-      this.statusBadge.style.display = 'block';
-      this.recordBtn.querySelector('#rec-btn-text').textContent = '録画停止・保存';
-      this.recordBtn.style.background = 'rgba(239, 68, 68, 0.3)';
-
-      let seconds = 0;
-      this.timerInterval = setInterval(() => {
-        seconds++;
-        const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
-        const secs = String(seconds % 60).padStart(2, '0');
-        this.statusBadge.textContent = `● REC ${mins}:${secs} [${angle}]`;
-      }, 1000);
-
-    } catch (err) {
-      console.warn('Screen recording info:', err);
+    if (!window.MediaRecorder) {
+      alert('このブラウザは画面録画に対応していません。');
+      return;
     }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      alert('このブラウザは画面キャプチャに対応していません。');
+      return;
+    }
+
+    this.applyCameraAngle(angle);
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: wantsAudio
+      });
+    } catch (err) {
+      // The user dismissed the picker, or the browser refused. Do not start a
+      // fake recording session.
+      this.applyCameraAngle('portrait');
+      console.warn('Recording cancelled:', err);
+      return;
+    }
+
+    this.recordedChunks = [];
+    let options = { mimeType: 'video/webm;codecs=vp9' };
+    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+      options = { mimeType: 'video/webm' };
+    }
+
+    this.mediaRecorder = new MediaRecorder(stream, options);
+    this.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        this.recordedChunks.push(e.data);
+      }
+    };
+    this.mediaRecorder.onstop = () => {
+      this.saveRecordingBlob();
+      // Release the screen-capture indicator as soon as we stop.
+      this.stream = null;
+    };
+    this.mediaRecorder.start(100);
+    this.stream = stream;
+
+    // If the player stops sharing from the browser UI, stop cleanly too.
+    stream.getVideoTracks().forEach((track) => {
+      track.addEventListener('ended', () => this.stopRecording());
+    });
+
+    this.isRecording = true;
+    this.statusBadge.style.display = 'block';
+    this.recordBtn.querySelector('#rec-btn-text').textContent = '録画停止・保存';
+    this.recordBtn.style.background = 'rgba(239, 68, 68, 0.3)';
+
+    let seconds = 0;
+    this.timerInterval = setInterval(() => {
+      seconds++;
+      const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const secs = String(seconds % 60).padStart(2, '0');
+      this.statusBadge.textContent = `● REC ${mins}:${secs} [${angle}]`;
+    }, 1000);
   }
 
   stopRecording() {
@@ -140,12 +167,20 @@ export class GameRecorder {
 
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       this.mediaRecorder.stop();
-    } else {
-      alert('動画をクリップとして処理しました。');
+    }
+
+    // Always release the capture, or the browser keeps showing "sharing".
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
     }
   }
 
   saveRecordingBlob() {
+    if (!this.recordedChunks || this.recordedChunks.length === 0) {
+      console.warn('Recording produced no data; nothing to save');
+      return;
+    }
     const blob = new Blob(this.recordedChunks, { type: 'video/webm' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

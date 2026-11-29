@@ -22,17 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
+      - name: Test
+        run: npm test
+
+      # GITHUB_ACTIONS is set here, so vite.config.js emits the /game2/ base
+      # path that a project Pages site needs.
       - name: Build
         run: npm run build
 

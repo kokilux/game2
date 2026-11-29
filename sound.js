@@ -1,6 +1,8 @@
 // Web Audio API Procedural Synthesizer for Atmospheric Sound & SFX
 // Musical Note System based on Natural Minor / Pentatonic Scale for Harmonic Constellation Weaving
 
+import { asset } from './assets.js';
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
@@ -127,12 +129,28 @@ class SoundEngine {
   }
 
   // Sound Effect: Voice Clip Player with Caching
+  // One element per clip, reused. The old version built a new Audio() on every
+  // call, so rapid taps stacked overlapping elements that were never collected.
   playVoice(name) {
     if (!this.enabled) return;
     try {
-      const audio = new Audio(`/assets/audio/${name}.mp3`);
-      audio.volume = 0.85;
-      audio.play().catch(e => console.warn('Audio play prevented:', e));
+      this.voiceCache = this.voiceCache || new Map();
+      let audio = this.voiceCache.get(name);
+      if (!audio) {
+        audio = new Audio(asset(`audio/${name}.mp3`));
+        audio.preload = 'auto';
+        audio.volume = 0.85;
+        this.voiceCache.set(name, audio);
+      }
+      try {
+        audio.currentTime = 0; // restart if it is already playing
+      } catch (e) {
+        // Some browsers throw before metadata loads; play() still works.
+      }
+      const played = audio.play();
+      if (played && typeof played.catch === 'function') {
+        played.catch(e => console.warn('Audio play prevented:', e));
+      }
     } catch (e) {
       console.warn('Voice play failed:', e);
     }

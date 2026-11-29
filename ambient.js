@@ -7,13 +7,19 @@ export class AmbientVisualizer {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     this.initParticles(60);
+    this.lastFrameTime = null;
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
   }
 
   resize() {
-    this.width = this.canvas.width = this.canvas.parentElement.clientWidth;
-    this.height = this.canvas.height = this.canvas.parentElement.clientHeight;
+    // Backing store in device pixels, drawing coordinates in CSS pixels.
+    this.dpr = window.devicePixelRatio || 1;
+    this.width = this.canvas.parentElement.clientWidth;
+    this.height = this.canvas.parentElement.clientHeight;
+    this.canvas.width = Math.round(this.width * this.dpr);
+    this.canvas.height = Math.round(this.height * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
   initParticles(count) {
@@ -51,23 +57,43 @@ export class AmbientVisualizer {
     }
   }
 
-  animate() {
+  /**
+   * Elapsed time in 60 Hz frame units, clamped so a backgrounded tab does not
+   * fast-forward every particle on return.
+   */
+  frameDelta(now) {
+    const t = typeof now === 'number' ? now : performance.now();
+    if (this.lastFrameTime == null) {
+      this.lastFrameTime = t;
+      return 1;
+    }
+    const dt = (t - this.lastFrameTime) / (1000 / 60);
+    this.lastFrameTime = t;
+    if (!Number.isFinite(dt) || dt <= 0) return 1;
+    return Math.min(dt, 6); // 100 ms
+  }
+
+  animate(now) {
+    // Per-frame constants below are calibrated for 60 Hz; scale by real time so
+    // drift speed and spark decay are identical on 60 Hz and 120 Hz displays.
+    const k = this.frameDelta(now);
+
     this.ctx.clearRect(0, 0, this.width, this.height);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
+      p.x += p.vx * k;
+      p.y += p.vy * k;
 
       if (p.ephemeral) {
-        p.alpha -= p.alphaSpeed;
-        p.vy += 0.03; // slight gravity for burst sparks
+        p.alpha -= p.alphaSpeed * k;
+        p.vy += 0.03 * k; // slight gravity for burst sparks
         if (p.alpha <= 0) {
           this.particles.splice(i, 1);
           continue;
         }
       } else {
-        p.alpha += p.alphaSpeed;
+        p.alpha += p.alphaSpeed * k;
         if (p.alpha > 0.8 || p.alpha < 0.1) {
           p.alphaSpeed = -p.alphaSpeed;
         }

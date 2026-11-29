@@ -1,4 +1,5 @@
 import { GameState } from './state.js';
+import { asset } from './assets.js';
 import { soundEngine } from './sound.js';
 import { AmbientVisualizer } from './ambient.js';
 import { GameRecorder } from './recorder.js';
@@ -7,7 +8,13 @@ import { LapisCompanion } from './companion.js';
 import { PixelFxBridge } from './src/pixelfx_bridge.js';
 import confetti from 'canvas-confetti';
 
-class EphemereGame {
+/** Boss countdown (s) at which the incoming-attack warning plays. */
+const BOSS_WARNING_AT = 2.0;
+
+/** How long 刻の逆行 rewinds time for (ms). */
+export const REVERSAL_WINDOW_MS = 6000;
+
+export class EphemereGame {
   constructor() {
     this.state = new GameState();
     this.visualizer = null;
@@ -18,6 +25,28 @@ class EphemereGame {
     this.dom = {};
 
     this.bossTimerInterval = null;
+    // Debounced persistence: shards are earned far more often than a boss dies,
+    // so saving only on boss kill lost every bit of a run to a reload.
+    this.saveTimer = null;
+    this.SAVE_DEBOUNCE_MS = 2000;
+  }
+
+  /** Coalesced save: many shard gains in a row collapse into one write. */
+  scheduleSave() {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.state.save();
+    }, this.SAVE_DEBOUNCE_MS);
+  }
+
+  /** Persist immediately (page hide / unload paths cannot wait for a timer). */
+  flushSave() {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    this.state.save();
   }
 
   init() {
@@ -48,30 +77,13 @@ class EphemereGame {
         (count, isClosed, color) => this.handleRingComboStep(count, isClosed, color)
       );
 
-      // Mount Animated Lapis Companion in the Top Battle Stage Arena
-      const companionMount = document.getElementById('lapis-companion');
-      if (companionMount) {
-        companionMount.addEventListener('click', (e) => {
-          e.stopPropagation();
-          soundEngine.playVoice('voice_greeting');
-          const quotes = [
-            '「旅人さんの指先、とても温かいです……」',
-            '「私、ずっとあなたの隣で星を見ていたいです」',
-            '「環（ループ）を閉じると、日蝕の力で時間を巻き戻せますよ」',
-            '「世界が消えても、この記憶だけは……！」'
-          ];
-          const speech = document.getElementById('lapis-speech');
-          if (speech) {
-            speech.textContent = quotes[Math.floor(Math.random() * quotes.length)];
-            speech.classList.add('visible');
-            companionMount.classList.add('blush');
-            setTimeout(() => {
-              speech.classList.remove('visible');
-              companionMount.classList.remove('blush');
-            }, 3000);
-          }
-        });
-      }
+    }
+
+    // Companion controller: wires the 100+ dialogue lines and voice clips to the
+    // companion markup that already exists in index.html.
+    const companionMount = document.getElementById('lapis-companion');
+    if (companionMount) {
+      this.companion = new LapisCompanion(companionMount);
     }
 
     // Setup ambient background visualizer
@@ -80,9 +92,14 @@ class EphemereGame {
       this.visualizer = new AmbientVisualizer(ambCanvas);
     }
 
-    // Mount recorder UI
-    this.recorder = new GameRecorder(document.getElementById('app-container'));
-    this.recorder.mountUI();
+    // Mount recorder UI (optional dev tooling: must never block the game itself)
+    try {
+      this.recorder = new GameRecorder(document.getElementById('web-game-wrapper'));
+      this.recorder.mountUI();
+    } catch (err) {
+      console.warn('Recorder unavailable:', err);
+      this.recorder = null;
+    }
 
     // Boss Countdown Loop
     this.startBossTimer();
@@ -91,15 +108,21 @@ class EphemereGame {
     if (this.cutinLayer) {
       const cutinImg = this.cutinLayer.querySelector('img');
       if (cutinImg) {
-        cutinImg.src = '/assets/lapis_cyber_burst.png';
+        cutinImg.src = asset('lapis_cyber_burst.webp');
       }
     }
+
+    // Never lose a session to a tab close, a phone lock or a backgrounding.
+    window.addEventListener('pagehide', () => this.flushSave());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.flushSave();
+    });
 
     // Initial Story modal
     if (this.state.depth === 1 && this.state.memoryShards === 0) {
       this.showStoryModal(
         'ラピス',
-        '/assets/character_lapis.png',
+        asset('character_lapis.webp'),
         '「旅人さん……目を覚まして。\n天球に浮かぶ同心円の軌道をなぞり、星脈を紡いでください。\n星々を一周させて環を閉じると、【日蝕解放（COSMIC ECLIPSE）】が巻き起こります……」'
       );
     }
@@ -147,28 +170,65 @@ class EphemereGame {
       skillAlign: document.getElementById('skill-align'),
       skillBurst: document.getElementById('skill-burst'),
       skillReversalCd: document.getElementById('skill-reversal-cd'),
-      skillCrystallizeCd: document.getElementById('skill-crystallize-cd')
+      skillCrystallizeCd: document.getElementById('skill-crystallize-cd'),
+      a11yLive: document.getElementById('a11y-live')
     };
   }
 
   bindEvents() {
     // Web Right Sidebar Tab Switcher
-    document.querySelectorAll('.sidebar-tabs .tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.sidebar-tabs .tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        const tabTarget = btn.getAttribute('data-web-tab');
-        const content = document.getElementById(tabTarget);
-        if (content) {
-          content.classList.add('active');
-          if (tabTarget === 'tab-transcendence') this.renderTranscendence();
-          else if (tabTarget === 'tab-upgrades') this.renderUpgrades();
-          else if (tabTarget === 'tab-relics') this.renderRelics();
+    const tabs = Array.from(document.querySelectorAll('.sidebar-tabs .tab-btn'));
+
+    const selectTab = (btn, { focus = false } = {}) => {
+      tabs.forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+
+      const tabTarget = btn.getAttribute('data-web-tab');
+      const content = document.getElementById(tabTarget);
+      if (content) {
+        content.classList.add('active');
+        if (tabTarget === 'tab-transcendence') this.renderTranscendence();
+        else if (tabTarget === 'tab-upgrades') this.renderUpgrades();
+        else if (tabTarget === 'tab-relics') this.renderRelics();
+      }
+
+      // Keep the ARIA state in step with the visual state.
+      tabs.forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+      btn.setAttribute('tabindex', '0');
+      tabs.filter(b => b !== btn).forEach(b => b.setAttribute('tabindex', '-1'));
+      if (focus) btn.focus();
+
+      soundEngine.init();
+    };
+
+    tabs.forEach((btn, index) => {
+      btn.addEventListener('click', () => selectTab(btn));
+      // Tabs must be operable from the keyboard, as the tablist role promises.
+      btn.addEventListener('keydown', (e) => {
+        let next = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = tabs[(index + 1) % tabs.length];
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = tabs[(index - 1 + tabs.length) % tabs.length];
+        else if (e.key === 'Home') next = tabs[0];
+        else if (e.key === 'End') next = tabs[tabs.length - 1];
+        if (next) {
+          e.preventDefault();
+          selectTab(next, { focus: true });
         }
-        soundEngine.init();
       });
     });
+
+    // The companion is now a real control (role=button), so it must respond to
+    // Enter/Space as well as a pointer.
+    const companionControl = document.getElementById('lapis-companion');
+    if (companionControl) {
+      companionControl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          if (this.companion) this.companion.triggerReaction('tap');
+        }
+      });
+    }
 
     this.dom.btnSoundToggle.addEventListener('click', () => {
       const enabled = soundEngine.toggle();
@@ -211,39 +271,38 @@ class EphemereGame {
     this.dom.skillBurst.addEventListener('click', () => this.useSkillBurst());
   }
 
+  /**
+   * Announce state changes that are otherwise purely visual (damage, boss HP,
+   * combo, dialogue). Screen-reader users previously got nothing at all.
+   */
+  announce(message) {
+    if (!this.dom.a11yLive || !message) return;
+    // Re-assigning identical text does not re-announce; clear first.
+    this.dom.a11yLive.textContent = '';
+    const region = this.dom.a11yLive;
+    // A microtask is enough to let the clear land before the new text.
+    Promise.resolve().then(() => {
+      region.textContent = message;
+    });
+  }
+
   handleRingComboStep(count, isClosed, color) {
     if (count > 1) {
       this.dom.chainIndicator.classList.add('visible');
       this.dom.chainCount.textContent = count;
-      const lapis = document.getElementById('lapis-companion');
-      const speech = document.getElementById('lapis-speech');
-
+      // All companion reactions go through the controller, so the dialogue pools
+      // and animation resets live in one place.
       if (isClosed) {
+        this.announce(`星脈 ${count} 連鎖、環を閉じて日蝕解放！`);
         this.dom.loopBadge.classList.add('active');
-        if (lapis && speech) {
-          lapis.classList.add('jump');
-          speech.textContent = '「すごいです！日蝕の環が閉じました！」';
-          speech.classList.add('visible');
-          setTimeout(() => {
-            lapis.classList.remove('jump');
-            speech.classList.remove('visible');
-          }, 2500);
-        }
+        if (this.companion) this.companion.speak('「すごいです！日蝕の環が閉じました！」', 2500);
       } else {
         this.dom.loopBadge.classList.remove('active');
       }
 
       if (count === 6 && !isClosed) {
         soundEngine.playVoice('voice_link');
-        if (lapis && speech) {
-          lapis.classList.add('jump');
-          speech.textContent = '「星脈、繋がって……！お願い！」';
-          speech.classList.add('visible');
-          setTimeout(() => {
-            lapis.classList.remove('jump');
-            speech.classList.remove('visible');
-          }, 2500);
-        }
+        if (this.companion) this.companion.speak('「星脈、繋がって……！お願い！」', 2500);
       }
     } else {
       this.dom.chainIndicator.classList.remove('visible');
@@ -261,6 +320,8 @@ class EphemereGame {
       this.state.bossAttackTimer = Math.min(this.state.bossAttackMax, this.state.bossAttackTimer + 4.5);
       soundEngine.playVoice('voice_eclipse');
     }
+
+    if (this.isTimeReversed()) damage *= 1.5; // 刻の逆行 damage window
 
     damage = Math.max(1, Math.round(damage));
     shardReward = Math.round(shardReward);
@@ -294,15 +355,33 @@ class EphemereGame {
     this.renderHeader();
     this.renderResonance();
     this.updateUpgradesAvailability();
+    this.scheduleSave();
   }
 
   startBossTimer() {
     clearInterval(this.bossTimerInterval);
-    this.bossTimerInterval = setInterval(() => {
-      if (document.hidden) return;
-      this.state.bossAttackTimer -= 0.1;
+    // Elapsed real time, not tick counts: background tabs get their timers
+    // throttled, and counting ticks would silently slow the boss down.
+    this.lastBossTick = performance.now();
 
-      if (this.state.bossAttackTimer <= 2.0 && this.state.bossAttackTimer > 1.8) {
+    this.bossTimerInterval = setInterval(() => {
+      if (this.isBossTimerPaused()) {
+        // Keep the baseline moving so a pause doesn't dump a huge delta on resume.
+        this.lastBossTick = performance.now();
+        return;
+      }
+
+      const now = performance.now();
+      const elapsed = Math.min((now - this.lastBossTick) / 1000, 1.0); // clamp long stalls
+      this.lastBossTick = now;
+      if (elapsed <= 0) return;
+
+      const before = this.state.bossAttackTimer;
+      this.state.bossAttackTimer -= elapsed;
+
+      // Crossing the warning threshold, rather than landing inside it on one
+      // exact tick, so the cue cannot be missed by a long frame.
+      if (before > BOSS_WARNING_AT && this.state.bossAttackTimer <= BOSS_WARNING_AT) {
         soundEngine.playWarningDrone();
       }
 
@@ -314,6 +393,19 @@ class EphemereGame {
       this.renderBoss();
       this.updateSkillCooldowns();
     }, 100);
+  }
+
+  /**
+   * The countdown must not run while the player is reading a modal, choosing an
+   * upgrade, or has the tab in the background. Without this, a first-time player
+   * was hit by the boss before they had finished the tutorial dialogue.
+   */
+  isBossTimerPaused() {
+    if (document.hidden) return true;
+    if (this.isTimeReversed()) return true; // 刻の逆行 freezes the countdown
+    if (this.state.bossHp <= 0) return true; // victory modal / between depths
+    const modals = [this.dom.storyModal, this.dom.victoryModal];
+    return modals.some((m) => m && !m.classList.contains('hidden'));
   }
 
   triggerBossOblivionWave() {
@@ -336,6 +428,7 @@ class EphemereGame {
 
     this.renderHeader();
     this.renderResonance();
+    this.scheduleSave();
   }
 
   dealDamage(amount, isCrit, clientX, clientY, isSupernova = false) {
@@ -352,6 +445,9 @@ class EphemereGame {
 
     this.showDamagePop(amount, isCrit, clientX, clientY, isSupernova);
     this.renderBoss();
+    this.announce(
+      `${isSupernova ? '絶唱！' : ''}${amount} ダメージ。ボス残りHP ${Math.ceil(this.state.bossHp)}。`
+    );
 
     if (this.state.bossHp <= 0) {
       this.handleBossDefeat();
@@ -373,10 +469,15 @@ class EphemereGame {
   useSkillReversal() {
     const now = Date.now();
     const sk = this.state.skills.reversal;
-    if (now - sk.lastUsed < sk.cd) return;
+    if (now - sk.lastUsed < this.state.skillCooldownMs('reversal')) return;
 
     sk.lastUsed = now;
-    sk.activeUntil = now + 6000;
+    // The skill's whole promise is a window of rewound time: while it is open the
+    // boss countdown is frozen (see isBossTimerPaused) and chains deal extra
+    // damage. Before this, activeUntil was written and never read anywhere, so
+    // the skill was only a sound effect.
+    sk.activeUntil = now + REVERSAL_WINDOW_MS;
+    this.state.bossAttackTimer = Math.min(this.state.bossAttackMax, this.state.bossAttackTimer + 2.0);
 
     soundEngine.playGlassTone(880, 0.1, 0.8);
     this.dom.skillReversal.classList.add('active');
@@ -388,15 +489,20 @@ class EphemereGame {
 
     setTimeout(() => {
       this.dom.skillReversal.classList.remove('active');
-    }, 6000);
+    }, REVERSAL_WINDOW_MS);
 
     this.updateSkillCooldowns();
+  }
+
+  /** True while 刻の逆行 has rewound time. */
+  isTimeReversed() {
+    return Date.now() < this.state.skills.reversal.activeUntil;
   }
 
   useSkillAlign() {
     const now = Date.now();
     const sk = this.state.skills.crystallize;
-    if (now - sk.lastUsed < sk.cd) return;
+    if (now - sk.lastUsed < this.state.skillCooldownMs('crystallize')) return;
 
     sk.lastUsed = now;
     soundEngine.playGlassTone(1200, 0.12, 1.2);
@@ -456,25 +562,23 @@ class EphemereGame {
 
   updateSkillCooldowns() {
     const now = Date.now();
-    const rev = this.state.skills.reversal;
-    const revPassed = now - rev.lastUsed;
-    if (revPassed < rev.cd) {
-      this.dom.skillReversalCd.style.height = `${100 - (revPassed / rev.cd) * 100}%`;
-      this.dom.skillReversal.disabled = true;
-    } else {
-      this.dom.skillReversalCd.style.height = '0%';
-      this.dom.skillReversal.disabled = false;
-    }
 
-    const cry = this.state.skills.crystallize;
-    const cryPassed = now - cry.lastUsed;
-    if (cryPassed < cry.cd) {
-      this.dom.skillCrystallizeCd.style.height = `${100 - (cryPassed / cry.cd) * 100}%`;
-      this.dom.skillAlign.disabled = true;
-    } else {
-      this.dom.skillCrystallizeCd.style.height = '0%';
-      this.dom.skillAlign.disabled = false;
-    }
+    // Read the *effective* cooldown (relic-adjusted), not the raw base value.
+    const setCooldown = (skillKey, el, bar) => {
+      if (!el || !bar) return;
+      const cd = this.state.skillCooldownMs(skillKey);
+      const passed = now - this.state.skills[skillKey].lastUsed;
+      if (passed < cd) {
+        bar.style.height = `${100 - (passed / cd) * 100}%`;
+        el.disabled = true;
+      } else {
+        bar.style.height = '0%';
+        el.disabled = false;
+      }
+    };
+
+    setCooldown('reversal', this.dom.skillReversal, this.dom.skillReversalCd);
+    setCooldown('crystallize', this.dom.skillAlign, this.dom.skillCrystallizeCd);
 
     this.dom.skillBurst.disabled = (this.state.resonance < this.state.resonanceMax);
   }
@@ -503,6 +607,7 @@ class EphemereGame {
     this.dom.victoryDesc.textContent = `「${bossData.name}」の忘却は解かれ、光の記憶となって心に宿りました。`;
     this.dom.victoryReward.textContent = `+${reward} 💎 記憶の雫`;
     this.dom.victoryModal.classList.remove('hidden');
+    this.announce(`深度 ${this.state.depth} の巨神を調律しました。報酬 ${reward} 記憶の雫。`);
   }
 
   advanceToNextDepth() {

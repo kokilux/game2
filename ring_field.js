@@ -39,14 +39,23 @@ export class RingFieldEngine {
     this.spawnAllNodes();
     this.bindEvents();
 
+    this.lastFrameTime = null;
     this.animLoop = this.animLoop.bind(this);
     requestAnimationFrame(this.animLoop);
   }
 
   resize() {
     const rect = this.canvas.parentElement.getBoundingClientRect();
-    this.width = this.canvas.width = rect.width;
-    this.height = this.canvas.height = rect.height;
+    // Size the backing store in device pixels and draw in CSS pixels. Without
+    // this the dial is visibly blurry on every Retina / high-DPI screen, and the
+    // dial is the entire game.
+    this.dpr = window.devicePixelRatio || 1;
+    this.width = rect.width;
+    this.height = rect.height;
+    this.canvas.width = Math.round(rect.width * this.dpr);
+    this.canvas.height = Math.round(rect.height * this.dpr);
+    // All drawing code works in CSS pixels.
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.center = { x: this.width / 2, y: this.height / 2 };
     this.maxRadius = Math.min(this.width, this.height) * 0.44;
   }
@@ -90,15 +99,20 @@ export class RingFieldEngine {
 
   bindEvents() {
     const el = this.canvas;
+    // Pointer Events cover mouse, touch and pen, and every browser that can run
+    // this game supports them. The old code ALSO bound mouse listeners, so a
+    // mouse drag was processed twice: the chain reset mid-gesture and every move
+    // fired two sounds and two haptics.
     el.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
     el.addEventListener('pointermove', (e) => this.handlePointerMove(e));
     window.addEventListener('pointerup', () => this.handlePointerUp());
     window.addEventListener('pointercancel', () => this.handlePointerUp());
 
-    // Mouse fallback explicitly for PC browsers
-    el.addEventListener('mousedown', (e) => this.handlePointerDown(e));
-    el.addEventListener('mousemove', (e) => this.handlePointerMove(e));
-    window.addEventListener('mouseup', () => this.handlePointerUp());
+    // Touch: stop the browser from turning a drag into a scroll/pinch. The CSS
+    // `touch-action: none` on the canvas is the primary fix; this is a backstop
+    // for browsers that still synthesise gestures.
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   }
 
   // Haptic Feedback for Mobile Touch Vibration
@@ -270,19 +284,41 @@ export class RingFieldEngine {
   }
 
   // Animation & Rendering Loop
-  animLoop() {
+  /**
+   * Seconds since the previous animation frame, in 60 Hz frame units.
+   * Clamped so returning from a background tab cannot teleport the rings.
+   */
+  frameDelta(now) {
+    const t = typeof now === 'number' ? now : performance.now();
+    if (this.lastFrameTime == null) {
+      this.lastFrameTime = t;
+      return 1 / 60;
+    }
+    const dt = (t - this.lastFrameTime) / 1000;
+    this.lastFrameTime = t;
+    if (!Number.isFinite(dt) || dt <= 0) return 1 / 60;
+    return Math.min(dt, 0.1); // never simulate more than 100 ms in one step
+  }
+
+  animLoop(now) {
+    // Everything below is expressed per 60 Hz frame and scaled by real elapsed
+    // time. Without this, orbits span twice as fast on a 120 Hz display, which
+    // changes how hard the link puzzle actually is.
+    const dt = this.frameDelta(now);
+    const k = dt * 60;
+
     this.ctx.clearRect(0, 0, this.width, this.height);
 
     // Slowly rotate rings in opposing celestial orbits
     this.nodes.forEach(n => {
       if (n.ringIdx >= 0) {
         const ringDef = this.ringDefs[n.ringIdx];
-        n.angle += ringDef.rotSpeed;
+        n.angle += ringDef.rotSpeed * k;
         n.x = this.center.x + Math.cos(n.angle) * n.baseRadius;
         n.y = this.center.y + Math.sin(n.angle) * n.baseRadius;
       }
       if (n.pulse > 0) {
-        n.pulse = Math.max(0, n.pulse - 0.04);
+        n.pulse = Math.max(0, n.pulse - 0.04 * k);
       }
     });
 

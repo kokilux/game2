@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "checkJs": true,
+    "allowJs": true,
+    "noEmit": true,
+    "strict": false,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "types": ["vitest/globals"],
+    "baseUrl": ".",
+    "skipLibCheck": true
+  },
+  "include": ["*.js", "src/**/*.js", "tests/**/*.js"],
+  "exclude": ["node_modules", "dist", "src/pixelfx/**"]
+}
