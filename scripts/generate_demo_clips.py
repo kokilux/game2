@@ -5,8 +5,18 @@ Generate high-fidelity animated demo clips (GIF) capturing gameplay from multipl
 3. Wide Overview (Transcendence Ascension, Roguelike Tree)
 """
 
+import argparse
 import math
-from PIL import Image, ImageDraw, ImageFont
+import os
+import sys
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover - dependency guidance
+    sys.exit(
+        "Pillow is required: pip install pillow\n"
+        "(The rest of the project does not need Python.)"
+    )
 
 def create_gameplay_demo(filename, mode='portrait', frames_count=36):
     width, height = (360, 640) if mode == 'portrait' else ((480, 480) if mode == 'cinematic' else (600, 400))
@@ -138,9 +148,63 @@ def create_gameplay_demo(filename, mode='portrait', frames_count=36):
         loop=0,
         optimize=True
     )
-    print(f"Generated v2 demo clip: {filename}")
+    print(f"Generated demo clip: {filename}")
+
+
+# The three angles the development workflow archives for each version.
+ANGLES = {"portrait": "portrait", "cinematic": "cinematic", "wide": "wide"}
+
+
+def output_paths(version: str, out_dir: str) -> dict:
+    return {
+        angle: os.path.join(out_dir, f"demo_v{version}_{suffix}.gif")
+        for angle, suffix in ANGLES.items()
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Render the multi-angle demo clips for a release version."
+    )
+    parser.add_argument(
+        "--version",
+        required=True,
+        help="Version being archived, e.g. 2.0. Used in the output filename.",
+    )
+    parser.add_argument(
+        "--out-dir",
+        default="public/demos",
+        help="Destination directory (default: public/demos).",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite clips that already exist for this version.",
+    )
+    args = parser.parse_args(argv)
+
+    version = args.version.strip().lstrip("vV")
+    if not version:
+        parser.error("--version must not be empty")
+    # "2.0" -> "2_0": dots in a filename would read like a second extension.
+    version = version.replace(".", "_")
+
+    os.makedirs(args.out_dir, exist_ok=True)
+    paths = output_paths(version, args.out_dir)
+
+    # Never clobber an existing archive silently: that is how the v1 clips were
+    # repeatedly overwritten by later runs of this script.
+    existing = [p for p in paths.values() if os.path.exists(p)]
+    if existing and not args.force:
+        for p in existing:
+            print(f"refusing to overwrite existing clip: {p}")
+        print("Re-run with --force to regenerate anyway.")
+        return 1
+
+    for angle, path in paths.items():
+        create_gameplay_demo(path, mode=angle)
+    return 0
+
 
 if __name__ == "__main__":
-    create_gameplay_demo("public/demos/demo_v1_portrait.gif", mode='portrait')
-    create_gameplay_demo("public/demos/demo_v1_cinematic.gif", mode='cinematic')
-    create_gameplay_demo("public/demos/demo_v1_wide.gif", mode='wide')
+    raise SystemExit(main())

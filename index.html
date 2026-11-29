@@ -5,15 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#060919" />
     <title>EPHÉMÈRE - 泡沫の残響 (Echo of Ephemera) | Web Edition</title>
-    <link rel="icon" type="image/png" href="/assets/icon_app.png" />
+    <link rel="icon" type="image/webp" href="/assets/icon_app.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Noto+Serif+JP:wght@300;400;600;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <!-- Full-screen Ambient Starlight Canvas -->
-    <canvas id="ambient-canvas"></canvas>
+    <!-- Full-screen Ambient Starlight Canvas (decorative) -->
+    <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+
+    <!-- Screen-reader announcements for otherwise purely visual feedback:
+         boss HP, damage, combo and companion dialogue. -->
+    <div id="a11y-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Main Web Game Window (Desktop & Tablet Optimized) -->
     <div id="web-game-wrapper">
@@ -30,7 +34,7 @@
 
         <div class="header-player-status">
           <div class="avatar-ring">
-            <img id="player-avatar" src="/assets/character_lapis.png" alt="Lapis" />
+            <img id="player-avatar" src="/assets/character_lapis.webp" alt="Lapis" />
             <span class="spirit-level" id="spirit-level">Lv.1</span>
           </div>
           <div class="player-meta">
@@ -66,11 +70,13 @@
               <h3>同行者 · 泡沫の巫女</h3>
             </div>
             
-            <div class="companion-display-box" id="lapis-companion">
+            <div class="companion-display-box" id="lapis-companion"
+                 role="button" tabindex="0"
+                 aria-label="同行者ラピス。押すとボイスと心象対話が聞けます">
               <div class="lapis-dialogue-bubble" id="lapis-speech">
                 「旅人さん、一緒に星脈を紡ぎましょう……」
               </div>
-              <img id="lapis-standing-img" src="/assets/lapis_cutout.png" alt="Maiden Lapis" />
+              <img id="lapis-standing-img" src="/assets/lapis_cutout.webp" alt="Maiden Lapis" />
               <div class="lapis-aura-glow"></div>
             </div>
 
@@ -98,7 +104,7 @@
           <div class="boss-encounter-stage" id="battle-stage">
             <!-- Boss Visual -->
             <div class="boss-entity-wrap" id="boss-entity">
-              <img id="boss-standing-img" src="/assets/boss_oblivion_cutout.png" alt="Boss Titan" />
+              <img id="boss-standing-img" src="/assets/boss_oblivion_cutout.webp" alt="Boss Titan" />
               <div class="boss-cast-aura" id="boss-aura"></div>
             </div>
 
@@ -152,12 +158,14 @@
 
             <!-- Interactive Canvas Dial Arena -->
             <div class="dial-canvas-arena" id="astral-arena">
-              <canvas id="dial-canvas"></canvas>
-              <!-- Dedicated PixelFX retro-particle rendering layer -->
-              <canvas id="pixelfx-canvas"></canvas>
+              <canvas id="dial-canvas"
+                      role="img"
+                      aria-label="天球の星脈ダイヤル。星をドラッグで繋いで環を閉じると日蝕解放が発動します"></canvas>
+              <!-- Dedicated PixelFX retro-particle rendering layer (decorative) -->
+              <canvas id="pixelfx-canvas" aria-hidden="true"></canvas>
 
               <!-- Dynamic Chain & Resonance Callout HUD -->
-              <div class="chain-indicator" id="chain-indicator">
+              <div class="chain-indicator" id="chain-indicator" aria-hidden="true">
                 <span class="chain-num" id="chain-count">0</span>
                 <span class="chain-label">ORBITAL RESONANCE</span>
                 <span class="loop-badge" id="loop-badge">🌌 軌道閉環 (COSMIC ECLIPSE!)</span>
@@ -166,7 +174,9 @@
 
             <!-- Skills & Special Actions Dock -->
             <div class="skills-action-deck">
-              <button class="web-skill-card" id="skill-reversal" title="刻の逆行: 6秒間、全星脈が同色共鳴">
+              <button class="web-skill-card" id="skill-reversal"
+                      aria-label="刻の逆行: 6秒間、時間を巻き戻して巨神の忘却波を止める"
+                      title="刻の逆行: 6秒間、時間を巻き戻して巨神の忘却波を止める">
                 <div class="skill-icon">⏳</div>
                 <div class="skill-info">
                   <div class="skill-title">刻の逆行</div>
@@ -175,7 +185,9 @@
                 <div class="skill-cd-mask" id="skill-reversal-cd"></div>
               </button>
 
-              <button class="web-skill-card" id="skill-align" title="天球調相: 外周と内周の軌道を強制同期">
+              <button class="web-skill-card" id="skill-align"
+                      aria-label="天球調相: 外周と内周の軌道を強制同期"
+                      title="天球調相: 外周と内周の軌道を強制同期">
                 <div class="skill-icon">🪐</div>
                 <div class="skill-info">
                   <div class="skill-title">天球調相</div>
@@ -184,7 +196,9 @@
                 <div class="skill-cd-mask" id="skill-crystallize-cd"></div>
               </button>
 
-              <button class="web-skill-card special-burst" id="skill-burst" disabled title="儚き絶唱: 共鳴100%で発動する超美麗カットイン必殺技">
+              <button class="web-skill-card special-burst" id="skill-burst" disabled
+                      aria-label="儚き絶唱: 共鳴が満タンになると発動する必殺技"
+                      title="儚き絶唱: 共鳴が満タンになると発動する必殺技">
                 <div class="skill-icon">🌌</div>
                 <div class="skill-info">
                   <div class="skill-title">儚き絶唱 (BURST)</div>
@@ -200,20 +214,23 @@
         <aside class="workspace-column right-sidebar">
           
           <!-- Tab Switcher for Web Sidebar -->
-          <div class="sidebar-tabs">
-            <button class="tab-btn active" data-web-tab="tab-upgrades">
-              <span class="tab-icon">🔮</span> 記憶調律
+          <div class="sidebar-tabs" role="tablist" aria-label="強化パネル">
+            <button class="tab-btn active" data-web-tab="tab-upgrades"
+                    role="tab" id="tabbtn-upgrades" aria-controls="tab-upgrades" aria-selected="true">
+              <span class="tab-icon" aria-hidden="true">🔮</span> 記憶調律
             </button>
-            <button class="tab-btn" data-web-tab="tab-transcendence">
-              <span class="tab-icon">⏳</span> 追憶昇華
+            <button class="tab-btn" data-web-tab="tab-transcendence"
+                    role="tab" id="tabbtn-transcendence" aria-controls="tab-transcendence" aria-selected="false">
+              <span class="tab-icon" aria-hidden="true">⏳</span> 追憶昇華
             </button>
-            <button class="tab-btn" data-web-tab="tab-relics">
-              <span class="tab-icon">🕯️</span> 儚き遺物
+            <button class="tab-btn" data-web-tab="tab-relics"
+                    role="tab" id="tabbtn-relics" aria-controls="tab-relics" aria-selected="false">
+              <span class="tab-icon" aria-hidden="true">🕯️</span> 儚き遺物
             </button>
           </div>
 
           <!-- Web Sub-Panel 1: Upgrades (記憶調律) -->
-          <div class="sidebar-tab-content active" id="tab-upgrades">
+          <div class="sidebar-tab-content active" id="tab-upgrades" role="tabpanel" aria-labelledby="tabbtn-upgrades" tabindex="0">
             <div class="sub-panel-header">
               <h3>🔮 記憶調律 (Stellar Harmony)</h3>
               <p>星脈を調律し、巫女と星盤の力を強化する</p>
@@ -222,14 +239,14 @@
           </div>
 
           <!-- Web Sub-Panel 2: Transcendence (追憶昇華) -->
-          <div class="sidebar-tab-content" id="tab-transcendence">
+          <div class="sidebar-tab-content" id="tab-transcendence" role="tabpanel" aria-labelledby="tabbtn-transcendence" tabindex="0">
             <div class="sub-panel-header">
               <h3>⏳ 追憶昇華 (Transcendence)</h3>
               <p>世界を再誕させ、永続の星種を獲得する</p>
             </div>
 
             <div class="transcendence-banner">
-              <img src="/assets/echo_transcendence.png" alt="追憶昇華" />
+              <img src="/assets/echo_transcendence.webp" alt="追憶昇華" />
               <div class="transcendence-overlay">
                 <p class="transcendence-sub">「この儚き旅路を捧げ、魂を永久の境地へと昇華させる」</p>
               </div>
@@ -253,7 +270,7 @@
           </div>
 
           <!-- Web Sub-Panel 3: Relics (儚き遺物) -->
-          <div class="sidebar-tab-content" id="tab-relics">
+          <div class="sidebar-tab-content" id="tab-relics" role="tabpanel" aria-labelledby="tabbtn-relics" tabindex="0">
             <div class="sub-panel-header">
               <h3>🕯️ 儚き遺物 (Ephemeral Relics)</h3>
               <p>深淵の旅路で拾い集めた尊き記憶の残照</p>
@@ -272,7 +289,7 @@
       <div id="cutin-layer" class="cutin-container hidden">
         <div class="cutin-flash"></div>
         <div class="cutin-char-card">
-          <img src="/assets/lapis_cyber_burst.png" alt="Maiden Lapis Ultimate" />
+          <img src="/assets/lapis_cyber_burst.webp" alt="Maiden Lapis Ultimate" />
           <div class="cutin-text-group">
             <div class="cutin-sub">泡沫の祈祷 · 最終絶唱</div>
             <div class="cutin-main">「世界が消えても、この記憶だけは……！」</div>
@@ -281,10 +298,10 @@
       </div>
 
       <!-- Dialogue Modal -->
-      <div id="story-modal" class="modal-backdrop hidden">
+      <div id="story-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-speaker">
         <div class="modal-card">
           <div class="modal-character-portrait">
-            <img id="modal-char-img" src="/assets/character_lapis.png" alt="Lapis" />
+            <img id="modal-char-img" src="/assets/character_lapis.webp" alt="Lapis" />
           </div>
           <div class="modal-body">
             <h3 class="modal-speaker" id="modal-speaker">ラピス</h3>
@@ -297,7 +314,7 @@
       </div>
 
       <!-- Victory / Transience Ascension Modal -->
-      <div id="victory-modal" class="modal-backdrop hidden">
+      <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
         <div class="modal-card victory-theme">
           <div class="victory-header">
             <span class="victory-badge">ECHO TRANSCENDED</span>

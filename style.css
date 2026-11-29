@@ -354,7 +354,7 @@ html, body {
   min-height: 130px;
   max-height: 155px;
   background: radial-gradient(circle at 50% 60%, rgba(20, 28, 64, 0.6) 0%, rgba(5, 7, 17, 0.95) 90%),
-              url('/assets/bg_ephemeral_sky.png') center/cover no-repeat;
+              url('/assets/bg_ephemeral_sky.webp') center/cover no-repeat;
   border: 1px solid var(--bg-panel-border);
   border-radius: 12px;
   display: flex;
@@ -589,6 +589,10 @@ html, body {
   height: 100%;
   z-index: 5;
   cursor: crosshair;
+  /* The dial is the game's only input surface: a drag must never scroll or
+     pinch-zoom the page instead of weaving a chain. */
+  touch-action: none;
+  -ms-touch-action: none;
 }
 
 #pixelfx-canvas {
@@ -1356,5 +1360,156 @@ html, body {
   }
   100% {
     box-shadow: 0 0 25px rgba(250, 204, 21, 0.9), inset 0 0 20px rgba(250, 204, 21, 0.5);
+  }
+}
+
+/* ================= ACCESSIBILITY ================= */
+
+/* Text for assistive tech only: kept in the a11y tree, out of the layout. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Keyboard focus must be visible: the game is otherwise mouse/touch only. */
+:focus-visible {
+  outline: 3px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+/* This game leans hard on shake, pulsing glows, orbiting rings and confetti.
+   For players who ask their OS to reduce motion, keep the game playable but
+   drop the constant movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* The astral arena shake is the most nauseating effect. */
+  #astral-arena {
+    animation: none !important;
+  }
+
+  .damage-pop {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .cutin-flash {
+    display: none !important;
+  }
+}
+
+/* Use the dynamic viewport height so mobile browser chrome cannot clip the
+   skills dock, and respect notches / home indicators. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #web-game-wrapper {
+    height: 100dvh;
+  }
+}
+
+#web-game-wrapper {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ================= RESPONSIVE LAYOUT =================
+   The desktop 3-column layout is 240px + centre + 300px of fixed sidebars.
+   On a 390px phone that leaves the arena with nothing, which is the opposite of
+   what this project targets (portrait, one-handed mobile play). Below 1100px the
+   sidebars become horizontally scrollable strips and the arena keeps the screen. */
+
+@media (max-width: 1100px) {
+  #web-battle-workspace {
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .workspace-column {
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  /* Arena first: the game itself gets the viewport. */
+  .center-stage {
+    order: 1;
+    flex: 1 1 auto;
+    min-height: 58vh;
+  }
+
+  .left-sidebar,
+  .right-sidebar {
+    order: 2;
+    width: 100%;
+  }
+
+  /* Side panels scroll sideways instead of eating vertical space. */
+  .left-sidebar {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .right-sidebar {
+    max-height: 42vh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  #game-header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .brand-sub,
+  .btn-text {
+    display: none; /* icon-only controls at phone widths */
+  }
+
+  .center-stage {
+    min-height: 52vh;
+  }
+
+  .web-skill-card .skill-desc {
+    display: none; /* titles only; the deck must not wrap */
+  }
+
+  .skills-action-deck {
+    gap: 6px;
+  }
+
+  /* Damage numbers must not spill outside the arena on a narrow screen. */
+  #float-damage-layer {
+    overflow: hidden;
+  }
+}
+
+/* Landscape phones have very little height: give the arena the height back. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #game-header {
+    display: none;
+  }
+
+  .center-stage {
+    min-height: 70vh;
   }
 }
