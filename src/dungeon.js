@@ -1,30 +1,29 @@
 import { soundEngine } from '../sound.js';
 
 export class DungeonMap {
-  constructor(width = 60, height = 60, floor = 1) {
+  constructor(width = 54, height = 54, floor = 1) {
     this.width = width;
     this.height = height;
     this.floor = floor;
-    this.tiles = Array.from({ length: height }, () => Array(width).fill(1)); // 1: Wall, 0: Floor, 2: Exit, 3: Water/Chasm
+    this.tiles = Array.from({ length: height }, () => Array(width).fill(1)); // 1: Wall, 0: Floor, 2: Exit
     this.explored = Array.from({ length: height }, () => Array(width).fill(false));
     this.visible = Array.from({ length: height }, () => Array(width).fill(false));
     this.rooms = [];
     this.enemies = [];
     this.items = [];
     this.relicAltars = [];
-    this.playerSpawn = { x: 30, y: 30 };
-    this.exitPortal = { x: 30, y: 30 };
+    this.playerSpawn = { x: 27, y: 27 };
+    this.exitPortal = { x: 27, y: 27 };
 
     this.generate();
   }
 
   generate() {
-    // Binary space partitioning / Random room placer with corridors
-    const roomCount = 8 + Math.min(6, this.floor * 2);
-    const minSize = 6;
-    const maxSize = 12;
+    const roomCount = 7 + Math.min(5, this.floor);
+    const minSize = 7;
+    const maxSize = 13;
 
-    for (let i = 0; i < roomCount * 4; i++) {
+    for (let i = 0; i < roomCount * 5; i++) {
       if (this.rooms.length >= roomCount) break;
 
       const w = Math.floor(minSize + Math.random() * (maxSize - minSize));
@@ -34,7 +33,6 @@ export class DungeonMap {
 
       const newRoom = { x, y, w, h, cx: Math.floor(x + w / 2), cy: Math.floor(y + h / 2) };
 
-      // Overlap check
       let overlap = false;
       for (const r of this.rooms) {
         if (
@@ -58,24 +56,20 @@ export class DungeonMap {
       }
     }
 
-    // Connect first and last room to ensure circular route
     if (this.rooms.length > 2) {
       const first = this.rooms[0];
       const last = this.rooms[this.rooms.length - 1];
       this.carveCorridor(first.cx, first.cy, last.cx, last.cy);
     }
 
-    // Set player spawn in Room 0
     if (this.rooms.length > 0) {
       this.playerSpawn = { x: this.rooms[0].cx, y: this.rooms[0].cy };
     }
 
-    // Set exit portal in the furthest room
     const exitRoom = this.rooms[this.rooms.length - 1] || this.rooms[0];
     this.exitPortal = { x: exitRoom.cx, y: exitRoom.cy };
-    this.tiles[this.exitPortal.y][this.exitPortal.x] = 2; // Portal tile
+    this.tiles[this.exitPortal.y][this.exitPortal.x] = 2;
 
-    // Populate Entities (Enemies, Shards, Relic Altars)
     this.populate();
   }
 
@@ -91,29 +85,15 @@ export class DungeonMap {
     let cx = x1;
     let cy = y1;
 
-    // First X then Y or vice versa
-    if (Math.random() < 0.5) {
-      while (cx !== x2) {
-        this.tiles[cy][cx] = 0;
-        this.tiles[Math.min(this.height - 2, cy + 1)][cx] = 0; // 2-wide corridor for smooth action
-        cx += (x2 > cx) ? 1 : -1;
-      }
-      while (cy !== y2) {
-        this.tiles[cy][cx] = 0;
-        this.tiles[cy][Math.min(this.width - 2, cx + 1)] = 0;
-        cy += (y2 > cy) ? 1 : -1;
-      }
-    } else {
-      while (cy !== y2) {
-        this.tiles[cy][cx] = 0;
-        this.tiles[cy][Math.min(this.width - 2, cx + 1)] = 0;
-        cy += (y2 > cy) ? 1 : -1;
-      }
-      while (cx !== x2) {
-        this.tiles[cy][cx] = 0;
-        this.tiles[Math.min(this.height - 2, cy + 1)][cx] = 0;
-        cx += (x2 > cx) ? 1 : -1;
-      }
+    while (cx !== x2) {
+      this.tiles[cy][cx] = 0;
+      this.tiles[Math.min(this.height - 2, cy + 1)][cx] = 0;
+      cx += (x2 > cx) ? 1 : -1;
+    }
+    while (cy !== y2) {
+      this.tiles[cy][cx] = 0;
+      this.tiles[cy][Math.min(this.width - 2, cx + 1)] = 0;
+      cy += (y2 > cy) ? 1 : -1;
     }
   }
 
@@ -122,85 +102,70 @@ export class DungeonMap {
     this.items = [];
     this.relicAltars = [];
 
-    // Rooms 1 to N-1 get enemies & pickups
     for (let i = 1; i < this.rooms.length; i++) {
       const room = this.rooms[i];
       const isBossRoom = (i === this.rooms.length - 1);
 
       if (isBossRoom) {
-        // Boss Entity: Oblivion Titan / Echo Golem
+        // Boss Entity
         this.enemies.push({
           id: `boss_${this.floor}`,
           isBoss: true,
+          type: 'boss',
           name: this.floor % 2 === 0 ? '忘却の巨神・オブリビオン' : '黄昏の巨影・エコーゴーレム',
           x: room.cx * 32,
           y: room.cy * 32,
-          hp: 450 + this.floor * 250,
-          maxHp: 450 + this.floor * 250,
-          speed: 1.1 + this.floor * 0.1,
-          radius: 28,
-          atk: 18 + this.floor * 6,
+          hp: 400 + this.floor * 220,
+          maxHp: 400 + this.floor * 220,
+          speed: 1.05 + this.floor * 0.08,
+          radius: 30,
+          atk: 15 + this.floor * 5,
           attackCooldown: 0,
-          chargeTime: 0,
-          color: '#f43f5e',
-          shardsReward: 80 + this.floor * 40
+          xpReward: 90 + this.floor * 30
         });
       } else {
-        // Regular enemies
-        const count = 2 + Math.floor(Math.random() * 3);
+        // Regular enemies: slimes (crawler) & eye-beasts (shooter)
+        const count = 2 + Math.floor(Math.random() * 2);
         for (let j = 0; j < count; j++) {
-          const ex = (room.x + 1 + Math.random() * (room.w - 2)) * 32;
-          const ey = (room.y + 1 + Math.random() * (room.h - 2)) * 32;
-          const isShooter = Math.random() < 0.4;
+          const ex = (room.x + 1.5 + Math.random() * (room.w - 3)) * 32;
+          const ey = (room.y + 1.5 + Math.random() * (room.h - 3)) * 32;
+          const isShooter = Math.random() < 0.45;
 
           this.enemies.push({
             id: `enemy_${i}_${j}`,
             isBoss: false,
-            isShooter,
-            name: isShooter ? '虚無の影射手' : '忘却の彷徨い子',
+            type: isShooter ? 'eye' : 'slime',
+            name: isShooter ? '虚無の邪眼' : '忘却のスライム',
             x: ex,
             y: ey,
-            hp: 45 + this.floor * 20,
-            maxHp: 45 + this.floor * 20,
-            speed: isShooter ? 1.2 : 1.6,
-            radius: 14,
-            atk: 8 + this.floor * 3,
-            attackCooldown: Math.random() * 60,
-            color: isShooter ? '#c084fc' : '#38bdf8',
-            shardsReward: 12 + this.floor * 4
-          });
-        }
-
-        // Memory Shards (💎)
-        const shardCount = 1 + Math.floor(Math.random() * 2);
-        for (let s = 0; s < shardCount; s++) {
-          this.items.push({
-            type: 'shard',
-            x: (room.x + 1 + Math.random() * (room.w - 2)) * 32,
-            y: (room.y + 1 + Math.random() * (room.h - 2)) * 32,
-            value: 10 + this.floor * 5,
-            radius: 10
-          });
-        }
-
-        // Health recovery essence (💧)
-        if (Math.random() < 0.35) {
-          this.items.push({
-            type: 'heal',
-            x: (room.x + 1 + Math.random() * (room.w - 2)) * 32,
-            y: (room.y + 1 + Math.random() * (room.h - 2)) * 32,
-            value: 35,
-            radius: 12
+            hp: 35 + this.floor * 15,
+            maxHp: 35 + this.floor * 15,
+            speed: isShooter ? 1.05 : 1.35,
+            radius: isShooter ? 15 : 14,
+            atk: 7 + this.floor * 2.5,
+            attackCooldown: Math.random() * 50,
+            xpReward: 12 + this.floor * 4
           });
         }
       }
 
-      // Relic altar in one special room
+      // Memory Shards placed on floor
+      if (!isBossRoom) {
+        this.items.push({
+          type: 'shard',
+          x: (room.cx + (Math.random() - 0.5) * 4) * 32,
+          y: (room.cy + (Math.random() - 0.5) * 4) * 32,
+          value: 8 + this.floor * 4,
+          radius: 12
+        });
+      }
+
+      // Special Room: Relic Altar
       if (i === Math.floor(this.rooms.length / 2)) {
         this.relicAltars.push({
           x: room.cx * 32,
           y: room.cy * 32,
-          radius: 18,
+          radius: 20,
           opened: false,
           relicName: this.getRandomRelicName()
         });
@@ -210,28 +175,25 @@ export class DungeonMap {
 
   getRandomRelicName() {
     const relics = [
-      '黄昏の砂時計 (クールダウン25%短縮)',
-      '天球の星核 (魔法弾が貫通+多重化)',
-      '巫女の羽衣 (移動速度+30% & 回避残像)',
+      '黄昏の砂時計 (ダッシュ速度+25% & 再使用短縮)',
+      '天球の星核 (通常魔法弾が2連射化)',
       '忘却の楔 (クリティカル率+25%)',
-      '日蝕の結晶 (被弾時全画面ノヴァ反撃)'
+      '日蝕の結晶 (被弾時に自動で衝撃波反撃)',
+      '生命の泉香 (フロア移動時にHPが50%回復)'
     ];
     return relics[Math.floor(Math.random() * relics.length)];
   }
 
-  // Fog of war & Sight radius computation
-  updateVisibility(playerX, playerY, sightRadius = 8) {
+  updateVisibility(playerX, playerY, sightRadius = 10) {
     const pTileX = Math.floor(playerX / 32);
     const pTileY = Math.floor(playerY / 32);
 
-    // Reset current visible
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         this.visible[y][x] = false;
       }
     }
 
-    // Raycast or simple distance FOV
     const r2 = sightRadius * sightRadius;
     const startY = Math.max(0, pTileY - sightRadius);
     const endY = Math.min(this.height - 1, pTileY + sightRadius);
@@ -263,7 +225,7 @@ export class DungeonMap {
 
     while (cx !== x1 || cy !== y1) {
       if ((cx !== x0 || cy !== y0) && this.tiles[cy][cx] === 1) {
-        return false; // Obstructed by wall
+        return false;
       }
       let e2 = 2 * err;
       if (e2 > -dy) {
@@ -283,7 +245,7 @@ export class DungeonMap {
     return this.tiles[tileY][tileX] === 1;
   }
 
-  checkCollision(x, y, radius = 10) {
+  checkCollision(x, y, radius = 11) {
     const left = Math.floor((x - radius) / 32);
     const right = Math.floor((x + radius) / 32);
     const top = Math.floor((y - radius) / 32);

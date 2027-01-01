@@ -1,20 +1,11 @@
 import { ActionRpgEngine } from './src/action_rpg.js';
 import { soundEngine } from './sound.js';
 import { AmbientVisualizer } from './ambient.js';
-import { GameRecorder } from './recorder.js';
 
 class GameApp {
   constructor() {
     this.engine = null;
     this.visualizer = null;
-    this.recorder = null;
-
-    this.upgrades = {
-      atk: { lvl: 1, cost: 30 },
-      hp: { lvl: 1, cost: 40 },
-      mp: { lvl: 1, cost: 35 },
-      spd: { lvl: 1, cost: 50 }
-    };
   }
 
   init() {
@@ -30,6 +21,7 @@ class GameApp {
       this.engine = new ActionRpgEngine(dungeonCanvas, pixelfxCanvas, {
         onUpdate: (stats) => this.updateHUD(stats),
         onCutin: () => this.showCutin(),
+        onLevelUp: (level) => this.showLevelUpModal(level),
         onGameOver: (floor, shards) => this.showGameOver(floor, shards),
         onRelicFound: (relicName) => this.addRelicUI(relicName)
       });
@@ -39,7 +31,7 @@ class GameApp {
   }
 
   bindDOM() {
-    // Sound button
+    // Sound toggle
     const btnSound = document.getElementById('btn-sound-toggle');
     const soundIcon = document.getElementById('sound-icon');
     if (btnSound) {
@@ -49,122 +41,120 @@ class GameApp {
       });
     }
 
-    // Restart button
-    const btnRestart = document.getElementById('btn-restart');
-    if (btnRestart) {
-      btnRestart.addEventListener('click', () => {
-        if (confirm('深淵の第1層から再挑戦しますか？')) {
-          location.reload();
-        }
-      });
-    }
-
-    // Retry modal button
-    const btnRetry = document.getElementById('btn-retry-game');
-    if (btnRetry) {
-      btnRetry.addEventListener('click', () => {
-        location.reload();
-      });
-    }
-
-    // Skill buttons
-    document.getElementById('btn-skill-reversal')?.addEventListener('click', () => {
-      this.engine?.castSkill('reversal');
+    // Restart buttons
+    document.getElementById('btn-restart')?.addEventListener('click', () => {
+      if (confirm('深淵の第1層から再挑戦しますか？')) location.reload();
     });
-    document.getElementById('btn-skill-sunburst')?.addEventListener('click', () => {
-      this.engine?.castSkill('sunburst');
-    });
-    document.getElementById('btn-skill-ultimate')?.addEventListener('click', () => {
-      this.engine?.castSkill('ultimate');
+    document.getElementById('btn-retry-game')?.addEventListener('click', () => {
+      location.reload();
     });
 
-    // Sidebar tabs
-    document.querySelectorAll('.sidebar-tabs .tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.sidebar-tabs .tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        const tabTarget = btn.getAttribute('data-arpg-tab');
-        document.getElementById(tabTarget)?.classList.add('active');
-      });
+    // Single intuitive ultimate action button
+    document.getElementById('btn-cast-ultimate')?.addEventListener('click', () => {
+      this.engine?.castUltimate();
     });
 
-    // Companion click quotes
+    // Companion interaction quote
     const comp = document.getElementById('lapis-companion');
     const speech = document.getElementById('lapis-speech');
     if (comp && speech) {
       comp.addEventListener('click', () => {
         soundEngine.playVoice('voice_greeting');
         const quotes = [
-          '「旅人さん、星脈の光が私たちを導いてくれます……！」',
-          '「危ない時はSpaceキーで星脈ダッシュを使ってくださいね」',
-          '「忘却の巨神を倒すと、次の深淵への道が開かれます」',
-          '「世界が消えても、この記憶だけは……！」'
+          '「星の経験値を集めると、星脈の恩恵を選べます！」',
+          '「Spaceキーで回避しながら距離を取って魔法を放ちましょう」',
+          '「ゲージが溜まったら、Eキーで必殺技【儚き絶唱】です！」',
+          '「最深部の巨神を倒すと、次の深淵へ進めます……！」'
         ];
         speech.textContent = quotes[Math.floor(Math.random() * quotes.length)];
       });
     }
-
-    // Upgrades
-    document.getElementById('btn-buy-atk')?.addEventListener('click', () => this.buyUpgrade('atk'));
-    document.getElementById('btn-buy-hp')?.addEventListener('click', () => this.buyUpgrade('hp'));
-    document.getElementById('btn-buy-mp')?.addEventListener('click', () => this.buyUpgrade('mp'));
-    document.getElementById('btn-buy-spd')?.addEventListener('click', () => this.buyUpgrade('spd'));
-  }
-
-  buyUpgrade(type) {
-    if (!this.engine) return;
-    const player = this.engine.player;
-    const upg = this.upgrades[type];
-
-    if (player.shards >= upg.cost) {
-      player.shards -= upg.cost;
-      upg.lvl++;
-      upg.cost = Math.round(upg.cost * 1.7);
-      soundEngine.playUpgradeSound();
-
-      if (type === 'atk') player.atk += 5;
-      else if (type === 'hp') {
-        player.maxHp += 25;
-        player.hp = player.maxHp;
-      }
-      else if (type === 'mp') player.manaRegen += 0.12;
-      else if (type === 'spd') player.speed *= 1.15;
-
-      document.getElementById(`lvl-${type}`).textContent = `強化段階: Lv.${upg.lvl}`;
-      document.getElementById(`cost-${type}`).textContent = `${upg.cost} 💎`;
-    }
   }
 
   updateHUD(stats) {
-    // HP bar
+    // HP Bar
     const hpPct = Math.max(0, Math.min(100, (stats.hp / stats.maxHp) * 100));
     document.getElementById('player-hp-fill').style.width = `${hpPct}%`;
     document.getElementById('player-hp-text').textContent = `${stats.hp}/${stats.maxHp}`;
 
-    // MP bar
-    const mpPct = Math.max(0, Math.min(100, (stats.mana / stats.maxMana) * 100));
-    document.getElementById('player-mana-fill').style.width = `${mpPct}%`;
-    document.getElementById('player-mana-text').textContent = `${stats.mana}/${stats.maxMana}`;
+    // XP Bar
+    const xpPct = Math.max(0, Math.min(100, (stats.xp / stats.xpToNext) * 100));
+    document.getElementById('player-xp-fill').style.width = `${xpPct}%`;
+    document.getElementById('player-xp-text').textContent = `${stats.xp}/${stats.xpToNext}`;
 
     // Shards & Level & Floor
     document.getElementById('memory-shards-count').textContent = stats.shards.toLocaleString();
     document.getElementById('spirit-level').textContent = `Lv.${stats.level}`;
-    document.getElementById('dungeon-floor-text').textContent = `黄昏の深淵 · 第 ${stats.depth} 層`;
+    document.getElementById('dungeon-floor-text').textContent = `第 ${stats.depth} 層`;
 
-    // Skills Cooldown Masks
-    const cdRev = document.getElementById('cd-reversal');
-    const cdSun = document.getElementById('cd-sunburst');
-    const cdUlt = document.getElementById('cd-ultimate');
+    // Ultimate Action Button Cooldown / Charge Mask
+    const ultChargePct = Math.min(100, Math.round((stats.ultimate.charge / stats.ultimate.maxCharge) * 100));
+    const ultText = document.getElementById('ult-charge-text');
+    const ultMask = document.getElementById('ult-charge-mask');
 
-    if (cdRev) cdRev.style.height = `${(stats.skills.reversal.cdRatio || 0) * 100}%`;
-    if (cdSun) cdSun.style.height = `${(stats.skills.sunburst.cdRatio || 0) * 100}%`;
-    if (cdUlt) cdUlt.style.height = `${(stats.skills.ultimate.cdRatio || 0) * 100}%`;
+    if (ultText) ultText.textContent = `${ultChargePct}%`;
+    if (ultMask) ultMask.style.height = `${100 - ultChargePct}%`;
+  }
 
-    // Upgrade buttons disabled state
-    for (const key in this.upgrades) {
-      const btn = document.getElementById(`btn-buy-${key}`);
-      if (btn) btn.disabled = stats.shards < this.upgrades[key].cost;
+  showLevelUpModal(level) {
+    const modal = document.getElementById('levelup-modal');
+    const container = document.getElementById('levelup-choices-container');
+    if (!modal || !container) return;
+
+    container.innerHTML = '';
+
+    // Roguelike 3-choice upgrade options pool
+    const pool = [
+      { id: 'atk', icon: '⚔️', title: '星脈魔法の鋭化', desc: '通常魔法弾の威力が +6 増加する' },
+      { id: 'hp', icon: '❤️', title: '生命の調律', desc: '最大HPが +30 増加し、HPが全回復する' },
+      { id: 'spd', icon: '👢', title: '軽やかな天歩', desc: '基本移動速度が +15% 上昇する' },
+      { id: 'fire_rate', icon: '⚡', title: '魔力律動の加速', desc: '魔法弾の連射速度が +20% 向上する' },
+      { id: 'ult_charge', icon: '🌌', title: '絶唱の共鳴', desc: '必殺技ゲージが即座に全回復し、チャージ速度+25%' }
+    ];
+
+    // Pick 3 unique random choices
+    const shuffled = [...pool].sort(() => 0.5 - Math.random()).slice(0, 3);
+
+    shuffled.forEach(choice => {
+      const btn = document.createElement('button');
+      btn.className = 'upgrade-choice-btn';
+      btn.innerHTML = `
+        <div class="choice-icon">${choice.icon}</div>
+        <div>
+          <div class="choice-title">${choice.title}</div>
+          <div class="choice-desc">${choice.desc}</div>
+        </div>
+      `;
+
+      btn.addEventListener('click', () => {
+        this.applyLevelUpUpgrade(choice.id);
+        modal.classList.add('hidden');
+        if (this.engine) this.engine.isPaused = false;
+        soundEngine.playUpgradeSound();
+      });
+
+      container.appendChild(btn);
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  applyLevelUpUpgrade(choiceId) {
+    if (!this.engine) return;
+    const player = this.engine.player;
+
+    if (choiceId === 'atk') {
+      player.atk += 6;
+    } else if (choiceId === 'hp') {
+      player.maxHp += 30;
+      player.hp = player.maxHp;
+    } else if (choiceId === 'spd') {
+      player.speed *= 1.15;
+    } else if (choiceId === 'fire_rate') {
+      // faster shoot cadence
+      this.engine.shootTimer = 10;
+    } else if (choiceId === 'ult_charge') {
+      player.ultimate.charge = player.ultimate.maxCharge;
     }
   }
 
