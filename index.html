@@ -4,46 +4,56 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#060919" />
-    <title>EPHÉMÈRE - 泡沫の残響 (Echo of Ephemera) | Web Edition</title>
-    <link rel="icon" type="image/webp" href="/assets/icon_app.webp" />
+    <title>EPHÉMÈRE - 忘却の深淵ダンジョン (Echo of Ephemera ARPG)</title>
+    <link rel="icon" type="image/png" href="/assets/icon_app.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Noto+Serif+JP:wght@300;400;600;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <!-- Full-screen Ambient Starlight Canvas (decorative) -->
-    <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+    <!-- Background Ambient Starlight Canvas -->
+    <canvas id="ambient-canvas"></canvas>
 
-    <!-- Screen-reader announcements for otherwise purely visual feedback:
-         boss HP, damage, combo and companion dialogue. -->
-    <div id="a11y-live" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- Main Web Game Window (Desktop & Tablet Optimized) -->
+    <!-- Main Game Window Wrapper -->
     <div id="web-game-wrapper">
       
-      <!-- Top Navigation & Global Status Header -->
+      <!-- 1. TOP HEADER STATUS BAR -->
       <header id="game-header">
         <div class="header-brand">
           <div class="brand-logo-glow">✦</div>
           <div class="brand-text">
             <h1 class="brand-title">EPHÉMÈRE</h1>
-            <span class="brand-sub">泡沫の残響 — Echo of Ephemera</span>
+            <span class="brand-sub">忘却の深淵ダンジョン · 探索アクションRPG</span>
           </div>
         </div>
 
+        <!-- Real-time HUD (HP, MP, Level, Floor) -->
         <div class="header-player-status">
           <div class="avatar-ring">
             <img id="player-avatar" src="/assets/character_lapis.webp" alt="Lapis" />
             <span class="spirit-level" id="spirit-level">Lv.1</span>
           </div>
-          <div class="player-meta">
-            <div class="player-name">泡沫の巫女・ラピス</div>
-            <div class="shards-counter">
-              <span class="shard-icon">💎</span>
-              <span id="memory-shards-count">0</span>
-              <span class="shard-label">記憶の雫</span>
+          <div class="player-meters">
+            <div class="meter-row">
+              <span class="meter-lbl">HP</span>
+              <div class="meter-track hp-track">
+                <div class="meter-fill hp-fill" id="player-hp-fill" style="width: 100%;"></div>
+              </div>
+              <span class="meter-val" id="player-hp-text">100/100</span>
             </div>
+            <div class="meter-row">
+              <span class="meter-lbl">MP</span>
+              <div class="meter-track mp-track">
+                <div class="meter-fill mp-fill" id="player-mana-fill" style="width: 100%;"></div>
+              </div>
+              <span class="meter-val" id="player-mana-text">100/100</span>
+            </div>
+          </div>
+          <div class="shards-counter">
+            <span class="shard-icon">💎</span>
+            <span id="memory-shards-count">0</span>
+            <span class="shard-label">記憶の雫</span>
           </div>
         </div>
 
@@ -52,238 +62,203 @@
             <span id="sound-icon">🔊</span>
             <span class="btn-text">BGM/SE</span>
           </button>
-          <button id="btn-reset" class="header-btn" title="世界再構築 (リセット)">
+          <button id="btn-restart" class="header-btn" title="深淵の入口へ戻る (リスタート)">
             <span>⏳</span>
-            <span class="btn-text">リセット</span>
+            <span class="btn-text">再挑戦</span>
           </button>
         </div>
       </header>
 
-      <!-- 3-Column Desktop / Wide Web Battle Arena Layout -->
+      <!-- 2. THREE-COLUMN EXPLORATION WORKSPACE -->
       <main id="web-battle-workspace">
         
-        <!-- LEFT COLUMN: Character Companion & Story / Echo Lore (280px) -->
+        <!-- LEFT COLUMN: Companion & Mini-Map & Guide (250px) -->
         <aside class="workspace-column left-sidebar">
           <div class="sidebar-panel companion-panel">
             <div class="panel-header">
               <span class="panel-icon">✧</span>
-              <h3>同行者 · 泡沫の巫女</h3>
+              <h3>巫女ラピス · 探索の導き</h3>
             </div>
             
-            <div class="companion-display-box" id="lapis-companion"
-                 role="button" tabindex="0"
-                 aria-label="同行者ラピス。押すとボイスと心象対話が聞けます">
+            <div class="companion-display-box" id="lapis-companion">
               <div class="lapis-dialogue-bubble" id="lapis-speech">
-                「旅人さん、一緒に星脈を紡ぎましょう……」
+                「旅人さん、忘却の霧を払い、深淵の記憶を呼び覚ましましょう……」
               </div>
               <img id="lapis-standing-img" src="/assets/lapis_cutout.webp" alt="Maiden Lapis" />
-              <div class="lapis-aura-glow"></div>
             </div>
 
             <div class="companion-quote-bar">
-              <span class="quote-hint">※ラピスをクリックするとボイスと心象対話が聞けます</span>
+              <span class="quote-hint">※WASDで移動、マウス左クリック長押しで星脈魔法連射！</span>
             </div>
           </div>
 
-          <!-- Quick Story / Depth Lore Card -->
+          <!-- Controls Reference Card -->
           <div class="sidebar-panel lore-panel">
             <div class="panel-header">
-              <span class="panel-icon">📖</span>
-              <h3>追憶の深淵記録</h3>
+              <span class="panel-icon">🎮</span>
+              <h3>操作指南 (Controls)</h3>
             </div>
-            <div class="lore-body">
-              <p class="lore-text">世界が忘却の彼方へ消え去ろうとも、星脈の調律を続ける限り、あなたの記憶は永遠に輝き続けます。</p>
+            <div class="controls-list">
+              <div class="ctrl-item"><span class="key-badge">WASD / 矢印</span> <span>移動</span></div>
+              <div class="ctrl-item"><span class="key-badge">Space / 右Click</span> <span>星脈ダッシュ (無敵回避)</span></div>
+              <div class="ctrl-item"><span class="key-badge">左Click長押し</span> <span>星脈魔法弾 連射攻撃</span></div>
+              <div class="ctrl-item"><span class="key-badge">Q / 1</span> <span>刻の逆行 (全周囲ノヴァ衝撃)</span></div>
+              <div class="ctrl-item"><span class="key-badge">E / 2</span> <span>天球調相 (8方拡散サンバースト)</span></div>
+              <div class="ctrl-item"><span class="key-badge">R / 3</span> <span>儚き絶唱 (Pixelfx極大絶招)</span></div>
             </div>
           </div>
         </aside>
 
-        <!-- CENTER COLUMN: Boss Encounter & Tactical Dial Field (Main Stage, flex: 1) -->
+        <!-- CENTER COLUMN: ARPG Dungeon Viewport & Skills Dock -->
         <section class="workspace-column center-stage">
           
-          <!-- Top Encounter Stage: Confronting Oblivion Titan -->
-          <div class="boss-encounter-stage" id="battle-stage">
-            <!-- Boss Visual -->
-            <div class="boss-entity-wrap" id="boss-entity">
-              <img id="boss-standing-img" src="/assets/boss_oblivion_cutout.webp" alt="Boss Titan" />
-              <div class="boss-cast-aura" id="boss-aura"></div>
+          <!-- Top Navigation / Depth Indicator Strip -->
+          <div class="dungeon-status-strip">
+            <div class="depth-indicator">
+              <span class="depth-pulse">✦</span>
+              <span id="dungeon-floor-text">黄昏の深淵 · 第 1 層</span>
             </div>
-
-            <!-- Boss Status & Countdown Display -->
-            <div class="boss-status-console">
-              <div class="boss-console-header">
-                <div class="boss-title-badge" id="boss-title">黄昏第1層 · 忘却の守護者</div>
-                <div class="boss-depth-badge" id="current-depth">到達深度: 1.0m</div>
-              </div>
-
-              <div class="boss-name-row">
-                <h2 class="boss-name" id="boss-name">忘却の巨神・オブリビオン</h2>
-                <span class="boss-hp-numbers" id="boss-hp-text">1,200 / 1,200</span>
-              </div>
-
-              <div class="boss-hp-meter">
-                <div class="boss-hp-fill" id="boss-hp-fill" style="width: 100%;"></div>
-              </div>
-
-              <div class="boss-attack-meter-row">
-                <div class="attack-label">
-                  <span class="warn-dot">⚠</span>
-                  <span class="attack-name">巨神の忘却波 (崩壊)</span>
-                </div>
-                <div class="attack-countdown" id="boss-attack-timer">9.0s</div>
-              </div>
-              <div class="boss-attack-meter">
-                <div class="attack-fill" id="boss-attack-fill" style="width: 0%;"></div>
-              </div>
-            </div>
-
-            <!-- Ultimate Resonance Burst Widget -->
-            <div class="resonance-burst-console">
-              <div class="res-head">
-                <span class="res-title">RESONANCE BURST</span>
-                <span class="res-pct" id="resonance-pct">0%</span>
-              </div>
-              <div class="res-bar">
-                <div class="res-bar-fill" id="resonance-fill" style="width: 0%;"></div>
-              </div>
+            <div class="mission-hint">
+              <span>忘却の巨神を討伐し、光のポータル（紫の渦）へ到達せよ</span>
             </div>
           </div>
 
-          <!-- Bottom Tactical Astral Dial Field & Skills -->
-          <div class="dial-tactical-deck">
-            <!-- Instruction & Feedback Strip -->
-            <div class="deck-guide-bar">
-              <span class="guide-icon">✦</span>
-              <span class="guide-text">同心円の星軌道をマウスドラッグでなぞり星脈を紡げ。一周繋いで環を閉じると「日蝕解放（COSMIC ECLIPSE）」！</span>
-            </div>
+          <!-- Main Interactive Action RPG Canvas Viewport -->
+          <div class="arpg-viewport-deck">
+            <canvas id="dungeon-canvas"></canvas>
+            <!-- Pixelfx True Retro Pixel-Art Particle Layer -->
+            <canvas id="pixelfx-canvas"></canvas>
+          </div>
 
-            <!-- Interactive Canvas Dial Arena -->
-            <div class="dial-canvas-arena" id="astral-arena">
-              <canvas id="dial-canvas"
-                      role="img"
-                      aria-label="天球の星脈ダイヤル。星をドラッグで繋いで環を閉じると日蝕解放が発動します"></canvas>
-              <!-- Dedicated PixelFX retro-particle rendering layer (decorative) -->
-              <canvas id="pixelfx-canvas" aria-hidden="true"></canvas>
-
-              <!-- Dynamic Chain & Resonance Callout HUD -->
-              <div class="chain-indicator" id="chain-indicator" aria-hidden="true">
-                <span class="chain-num" id="chain-count">0</span>
-                <span class="chain-label">ORBITAL RESONANCE</span>
-                <span class="loop-badge" id="loop-badge">🌌 軌道閉環 (COSMIC ECLIPSE!)</span>
+          <!-- Real-time Skills & Abilities Dock -->
+          <div class="skills-action-deck">
+            <button class="web-skill-card" id="btn-skill-reversal" title="Q/1キー: 刻の逆行 (MP 25) 周囲の敵を遅延＋衝撃波">
+              <div class="skill-icon">⏳</div>
+              <div class="skill-info">
+                <div class="skill-title">刻の逆行 [Q / 1]</div>
+                <div class="skill-desc">全周囲ノヴァ衝撃 & 時間遅延 (MP 25)</div>
               </div>
-            </div>
+              <div class="skill-cd-mask" id="cd-reversal"></div>
+            </button>
 
-            <!-- Skills & Special Actions Dock -->
-            <div class="skills-action-deck">
-              <button class="web-skill-card" id="skill-reversal"
-                      aria-label="刻の逆行: 6秒間、時間を巻き戻して巨神の忘却波を止める"
-                      title="刻の逆行: 6秒間、時間を巻き戻して巨神の忘却波を止める">
-                <div class="skill-icon">⏳</div>
-                <div class="skill-info">
-                  <div class="skill-title">刻の逆行</div>
-                  <div class="skill-desc">全星脈同色共鳴 (6s)</div>
-                </div>
-                <div class="skill-cd-mask" id="skill-reversal-cd"></div>
-              </button>
+            <button class="web-skill-card" id="btn-skill-sunburst" title="E/2キー: 天球調相 (MP 20) 8方向に放つ黄金の光弾">
+              <div class="skill-icon">🪐</div>
+              <div class="skill-info">
+                <div class="skill-title">天球調相 [E / 2]</div>
+                <div class="skill-desc">8方向拡散サンバースト槍 (MP 20)</div>
+              </div>
+              <div class="skill-cd-mask" id="cd-sunburst"></div>
+            </button>
 
-              <button class="web-skill-card" id="skill-align"
-                      aria-label="天球調相: 外周と内周の軌道を強制同期"
-                      title="天球調相: 外周と内周の軌道を強制同期">
-                <div class="skill-icon">🪐</div>
-                <div class="skill-info">
-                  <div class="skill-title">天球調相</div>
-                  <div class="skill-desc">内周・外周軌道強制同期</div>
-                </div>
-                <div class="skill-cd-mask" id="skill-crystallize-cd"></div>
-              </button>
-
-              <button class="web-skill-card special-burst" id="skill-burst" disabled
-                      aria-label="儚き絶唱: 共鳴が満タンになると発動する必殺技"
-                      title="儚き絶唱: 共鳴が満タンになると発動する必殺技">
-                <div class="skill-icon">🌌</div>
-                <div class="skill-info">
-                  <div class="skill-title">儚き絶唱 (BURST)</div>
-                  <div class="skill-desc">超美麗カットイン必殺技</div>
-                </div>
-                <div class="skill-burst-shine"></div>
-              </button>
-            </div>
+            <button class="web-skill-card special-burst" id="btn-skill-ultimate" title="R/3キー: 儚き絶唱 (MP 60) Pixelfx極大絶招">
+              <div class="skill-icon">🌌</div>
+              <div class="skill-info">
+                <div class="skill-title">儚き絶唱 [R / 3]</div>
+                <div class="skill-desc">Pixelfx極大超必殺技 (MP 60)</div>
+              </div>
+              <div class="skill-cd-mask" id="cd-ultimate"></div>
+              <div class="skill-burst-shine"></div>
+            </button>
           </div>
         </section>
 
-        <!-- RIGHT COLUMN: Ascension & Upgrades & Relics Panels (360px) -->
+        <!-- RIGHT COLUMN: Upgrades & Relics & Inventory (300px) -->
         <aside class="workspace-column right-sidebar">
           
-          <!-- Tab Switcher for Web Sidebar -->
-          <div class="sidebar-tabs" role="tablist" aria-label="強化パネル">
-            <button class="tab-btn active" data-web-tab="tab-upgrades"
-                    role="tab" id="tabbtn-upgrades" aria-controls="tab-upgrades" aria-selected="true">
-              <span class="tab-icon" aria-hidden="true">🔮</span> 記憶調律
+          <div class="sidebar-tabs">
+            <button class="tab-btn active" data-arpg-tab="tab-upgrades">
+              <span class="tab-icon">🔮</span> 記憶調律
             </button>
-            <button class="tab-btn" data-web-tab="tab-transcendence"
-                    role="tab" id="tabbtn-transcendence" aria-controls="tab-transcendence" aria-selected="false">
-              <span class="tab-icon" aria-hidden="true">⏳</span> 追憶昇華
-            </button>
-            <button class="tab-btn" data-web-tab="tab-relics"
-                    role="tab" id="tabbtn-relics" aria-controls="tab-relics" aria-selected="false">
-              <span class="tab-icon" aria-hidden="true">🕯️</span> 儚き遺物
+            <button class="tab-btn" data-arpg-tab="tab-relics">
+              <span class="tab-icon">🕯️</span> 所持遺物
             </button>
           </div>
 
-          <!-- Web Sub-Panel 1: Upgrades (記憶調律) -->
-          <div class="sidebar-tab-content active" id="tab-upgrades" role="tabpanel" aria-labelledby="tabbtn-upgrades" tabindex="0">
+          <!-- Upgrades Sub-Panel -->
+          <div class="sidebar-tab-content active" id="tab-upgrades">
             <div class="sub-panel-header">
               <h3>🔮 記憶調律 (Stellar Harmony)</h3>
-              <p>星脈を調律し、巫女と星盤の力を強化する</p>
+              <p>獲得した「記憶の雫💎」を捧げ、恒久能力を強化</p>
             </div>
-            <div class="resonance-cards-grid" id="upgrades-list"></div>
+            <div class="resonance-cards-grid">
+              
+              <div class="upgrade-card">
+                <div class="upgrade-left">
+                  <div class="upgrade-icon-box">⚡</div>
+                  <div>
+                    <div class="upgrade-title">星脈魔法の威力</div>
+                    <div class="upgrade-desc">通常弾攻撃力 +5</div>
+                    <div class="upgrade-lvl" id="lvl-atk">強化段階: Lv.1</div>
+                  </div>
+                </div>
+                <button class="btn-buy-upgrade" id="btn-buy-atk">
+                  <span>強化</span>
+                  <span id="cost-atk">30 💎</span>
+                </button>
+              </div>
+
+              <div class="upgrade-card">
+                <div class="upgrade-left">
+                  <div class="upgrade-icon-box">❤️</div>
+                  <div>
+                    <div class="upgrade-title">巫女の最大生命</div>
+                    <div class="upgrade-desc">最大HP +25 & 全快</div>
+                    <div class="upgrade-lvl" id="lvl-hp">強化段階: Lv.1</div>
+                  </div>
+                </div>
+                <button class="btn-buy-upgrade" id="btn-buy-hp">
+                  <span>強化</span>
+                  <span id="cost-hp">40 💎</span>
+                </button>
+              </div>
+
+              <div class="upgrade-card">
+                <div class="upgrade-left">
+                  <div class="upgrade-icon-box">💧</div>
+                  <div>
+                    <div class="upgrade-title">魔力回復の律動</div>
+                    <div class="upgrade-desc">MP自動回復速度 +40%</div>
+                    <div class="upgrade-lvl" id="lvl-mp">強化段階: Lv.1</div>
+                  </div>
+                </div>
+                <button class="btn-buy-upgrade" id="btn-buy-mp">
+                  <span>強化</span>
+                  <span id="cost-mp">35 💎</span>
+                </button>
+              </div>
+
+              <div class="upgrade-card">
+                <div class="upgrade-left">
+                  <div class="upgrade-icon-box">👢</div>
+                  <div>
+                    <div class="upgrade-title">軽やかな星歩</div>
+                    <div class="upgrade-desc">移動速度 +15%</div>
+                    <div class="upgrade-lvl" id="lvl-spd">強化段階: Lv.1</div>
+                  </div>
+                </div>
+                <button class="btn-buy-upgrade" id="btn-buy-spd">
+                  <span>強化</span>
+                  <span id="cost-spd">50 💎</span>
+                </button>
+              </div>
+
+            </div>
           </div>
 
-          <!-- Web Sub-Panel 2: Transcendence (追憶昇華) -->
-          <div class="sidebar-tab-content" id="tab-transcendence" role="tabpanel" aria-labelledby="tabbtn-transcendence" tabindex="0">
+          <!-- Relics Sub-Panel -->
+          <div class="sidebar-tab-content" id="tab-relics">
             <div class="sub-panel-header">
-              <h3>⏳ 追憶昇華 (Transcendence)</h3>
-              <p>世界を再誕させ、永続の星種を獲得する</p>
+              <h3>🕯️ 獲得した古代遺物 (Relics)</h3>
+              <p>ダンジョン深淵の祭壇で調律したパッシブ効果</p>
             </div>
-
-            <div class="transcendence-banner">
-              <img src="/assets/echo_transcendence.webp" alt="追憶昇華" />
-              <div class="transcendence-overlay">
-                <p class="transcendence-sub">「この儚き旅路を捧げ、魂を永久の境地へと昇華させる」</p>
-              </div>
+            <div class="relics-grid" id="acquired-relics-list">
+              <div class="empty-relic-hint">ダンジョン内の「古代の記憶祭壇」に近づくと強力な遺物が獲得できます</div>
             </div>
-
-            <div class="transcendence-stats-box">
-              <div class="trans-stat-item">
-                <span>獲得可能な「昇華の星種」</span>
-                <span class="stat-val" id="transcendence-gain-val">+3 ⭐</span>
-              </div>
-              <div class="trans-stat-item">
-                <span>所持している星種</span>
-                <span class="stat-val gold" id="transcendence-owned-val">0 ⭐</span>
-              </div>
-              <button class="glass-btn primary glow" id="btn-do-transcendence">
-                追憶昇華を実行する (世界再誕)
-              </button>
-            </div>
-
-            <div class="trans-tree-container" id="transcendence-tree"></div>
-          </div>
-
-          <!-- Web Sub-Panel 3: Relics (儚き遺物) -->
-          <div class="sidebar-tab-content" id="tab-relics" role="tabpanel" aria-labelledby="tabbtn-relics" tabindex="0">
-            <div class="sub-panel-header">
-              <h3>🕯️ 儚き遺物 (Ephemeral Relics)</h3>
-              <p>深淵の旅路で拾い集めた尊き記憶の残照</p>
-            </div>
-            <div class="relics-grid" id="relics-list"></div>
           </div>
 
         </aside>
 
       </main>
-
-      <!-- Floating Damage Layer -->
-      <div id="float-damage-layer"></div>
 
       <!-- Super Cut-in Animation Layer for Ultimate Burst -->
       <div id="cutin-layer" class="cutin-container hidden">
@@ -297,35 +272,21 @@
         </div>
       </div>
 
-      <!-- Dialogue Modal -->
-      <div id="story-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-speaker">
+      <!-- Game Over Modal -->
+      <div id="gameover-modal" class="modal-backdrop hidden">
         <div class="modal-card">
           <div class="modal-character-portrait">
-            <img id="modal-char-img" src="/assets/character_lapis.webp" alt="Lapis" />
+            <img src="/assets/character_lapis.webp" alt="Lapis" />
           </div>
           <div class="modal-body">
-            <h3 class="modal-speaker" id="modal-speaker">ラピス</h3>
-            <p class="modal-dialogue" id="modal-dialogue">「私たちが歩むこの世界は、いつか塵へと還るのでしょうか……」</p>
-            <div class="modal-action-row">
-              <button class="glass-btn primary" id="btn-modal-next">想いを受け取る</button>
+            <h3 class="modal-speaker" style="color: #f43f5e;">魂の忘却崩壊</h3>
+            <p class="modal-dialogue" id="gameover-desc">「旅人さん……私の声が聞こえますか……？世界が薄れていきます……」</p>
+            <div class="reward-box" style="margin: 10px 0;">
+              <div class="reward-title">到達深度 / 獲得した雫</div>
+              <div class="reward-value" id="gameover-stats">第 1 層 / 0 💎</div>
             </div>
+            <button class="glass-btn primary glow" id="btn-retry-game">再び深淵へ歩み出す (再挑戦)</button>
           </div>
-        </div>
-      </div>
-
-      <!-- Victory / Transience Ascension Modal -->
-      <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
-        <div class="modal-card victory-theme">
-          <div class="victory-header">
-            <span class="victory-badge">ECHO TRANSCENDED</span>
-            <h3 id="victory-title">調律完了：第1層崩壊</h3>
-          </div>
-          <p id="victory-desc">巨神の残響は光の雨となり、あなたの心に新たな記憶の種を遺しました。</p>
-          <div class="reward-box">
-            <div class="reward-title">獲得した記憶の雫</div>
-            <div class="reward-value" id="victory-reward">+250 💎</div>
-          </div>
-          <button class="glass-btn primary glow" id="btn-next-depth">より深き記憶の深淵へ (次層へ進む)</button>
         </div>
       </div>
 
