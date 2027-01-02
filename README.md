@@ -1,6 +1,7 @@
 # EPHÉMÈRE — 忘却の深淵ダンジョン (Echo of Ephemera)
 
-> **🎮 プレイはこちら (GitHub Pages): [https://kokilux.github.io/game2/](https://kokilux.github.io/game2/)**
+> **🎮 プレイはこちら (GitHub Pages): [https://kokilux.github.io/ephemere-abyss/](https://kokilux.github.io/ephemere-abyss/)**
+> *(リダイレクト前URL: [https://kokilux.github.io/game2/](https://kokilux.github.io/game2/))*
 
 忘却の深淵ダンジョンを巫女ラピスと共に踏破する、見下ろし視点（2D Top-down）の探索型アクションRPG。
 プロシージャル生成される広大なダンジョン、未踏エリアを記録するミニマップ、リアルタイム星脈魔法バトル、そしてフロア全域探索による深淵への階層降下。
