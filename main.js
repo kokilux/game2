@@ -22,6 +22,7 @@ class GameApp {
         onUpdate: (stats) => this.updateHUD(stats),
         onCutin: () => this.showCutin(),
         onLevelUp: (level) => this.showLevelUpModal(level),
+        onFloorClear: (floor, nextFn) => this.showFloorClearModal(floor, nextFn),
         onGameOver: (floor, shards) => this.showGameOver(floor, shards),
         onRelicFound: (relicName) => this.addRelicUI(relicName)
       });
@@ -62,8 +63,8 @@ class GameApp {
         soundEngine.playVoice('voice_greeting');
         const quotes = [
           '「星の経験値を集めると、星脈の恩恵を選べます！」',
-          '「Spaceキーで回避しながら距離を取って魔法を放ちましょう」',
-          '「ゲージが溜まったら、Eキーで必殺技【儚き絶唱】です！」',
+          '「敵との距離を保ちながら星脈魔法弾で迎撃しましょう」',
+          '「ゲージが溜まったら、Spaceキーで必殺技【儚き絶唱】を発動できます！」',
           '「最深部の巨神を倒すと、次の深淵へ進めます……！」'
         ];
         speech.textContent = quotes[Math.floor(Math.random() * quotes.length)];
@@ -91,9 +92,30 @@ class GameApp {
     const ultChargePct = Math.min(100, Math.round((stats.ultimate.charge / stats.ultimate.maxCharge) * 100));
     const ultText = document.getElementById('ult-charge-text');
     const ultMask = document.getElementById('ult-charge-mask');
+    const ultCard = document.getElementById('btn-cast-ultimate');
 
     if (ultText) ultText.textContent = `${ultChargePct}%`;
     if (ultMask) ultMask.style.height = `${100 - ultChargePct}%`;
+
+    if (ultCard) {
+      if (ultChargePct >= 100) {
+        ultCard.classList.add('ready');
+      } else {
+        ultCard.classList.remove('ready');
+      }
+    }
+
+    // Exploration indicator
+    const exploreBadge = document.getElementById('dungeon-explore-text');
+    if (exploreBadge && stats.explorePct !== undefined) {
+      if (stats.allExplored) {
+        exploreBadge.textContent = `探索率 100% [ポータル開放]`;
+        if (exploreBadge.parentElement) exploreBadge.parentElement.classList.add('completed');
+      } else {
+        exploreBadge.textContent = `探索率 ${stats.explorePct}%`;
+        if (exploreBadge.parentElement) exploreBadge.parentElement.classList.remove('completed');
+      }
+    }
   }
 
   showLevelUpModal(level) {
@@ -105,7 +127,8 @@ class GameApp {
 
     // Roguelike 3-choice upgrade options pool
     const pool = [
-      { id: 'atk', icon: '⚔️', title: '星脈魔法の鋭化', desc: '通常魔法弾の威力が +6 増加する' },
+      { id: 'crit', icon: '🎯', title: '会心の星眼', desc: 'クリティカル率が +20% 増加する (威力1.8倍)' },
+      { id: 'atk', icon: '⚔️', title: '星脈魔法の鋭化', desc: '通常魔法弾の威力が +8 増加する' },
       { id: 'hp', icon: '❤️', title: '生命の調律', desc: '最大HPが +30 増加し、HPが全回復する' },
       { id: 'spd', icon: '👢', title: '軽やかな天歩', desc: '基本移動速度が +15% 上昇する' },
       { id: 'fire_rate', icon: '⚡', title: '魔力律動の加速', desc: '魔法弾の連射速度が +20% 向上する' },
@@ -143,8 +166,10 @@ class GameApp {
     if (!this.engine) return;
     const player = this.engine.player;
 
-    if (choiceId === 'atk') {
-      player.atk += 6;
+    if (choiceId === 'crit') {
+      player.critChance = (player.critChance || 0) + 0.20;
+    } else if (choiceId === 'atk') {
+      player.atk += 8;
     } else if (choiceId === 'hp') {
       player.maxHp += 30;
       player.hp = player.maxHp;
@@ -156,6 +181,36 @@ class GameApp {
     } else if (choiceId === 'ult_charge') {
       player.ultimate.charge = player.ultimate.maxCharge;
     }
+  }
+
+  showFloorClearModal(floor, nextFn) {
+    const modal = document.getElementById('floorclear-modal');
+    const title = document.getElementById('floorclear-title');
+    const btn = document.getElementById('btn-next-floor');
+    const btnText = document.getElementById('btn-next-floor-text');
+    if (!modal || !btn) {
+      if (nextFn) nextFn();
+      return;
+    }
+
+    soundEngine.playVoice('voice_greeting');
+    soundEngine.playBurstFanfare();
+    confetti({ particleCount: 150, spread: 90, origin: { y: 0.45 } });
+
+    if (title) title.textContent = `第 ${floor} 層 踏破完了`;
+    if (btnText) btnText.textContent = `第 ${floor + 1} 層の深淵へ進む`;
+
+    modal.classList.remove('hidden');
+
+    const handleNext = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      modal.classList.add('hidden');
+      btn.removeEventListener('click', handleNext);
+      if (nextFn) nextFn();
+    };
+
+    btn.addEventListener('click', handleNext, { once: true });
   }
 
   showCutin() {

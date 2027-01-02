@@ -11,7 +11,7 @@ export class PixelFxBridge {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-    // Low-res retro internal buffer for true crisp pixel-art aesthetic
+    // Low-res retro internal buffer for crisp pixel-art aesthetic
     this.internalW = 384;
     this.internalH = 216;
     this.frame = createFrame(this.internalW, this.internalH);
@@ -35,7 +35,7 @@ export class PixelFxBridge {
     this.height = rect.height;
   }
 
-  // Trigger Critical / Hit Sparkle
+  // Trigger Critical / Hit Sparkle (clean, restrained, high-readability)
   playHit(screenX, screenY, isCrit = false) {
     const rx = (screenX / this.width) * this.internalW;
     const ry = (screenY / this.height) * this.internalH;
@@ -43,8 +43,8 @@ export class PixelFxBridge {
     const fx = createFx(critHit, {
       x: rx,
       y: ry,
-      palette: isCrit ? PAL.ember : PAL.ice,
-      light: isCrit ? 1.5 : 1.0
+      palette: isCrit ? PAL.gold : PAL.ice,
+      light: isCrit ? 0.9 : 0.6
     });
     this.activeFxs.push(fx);
   }
@@ -89,22 +89,16 @@ export class PixelFxBridge {
       x: rx,
       y: ry,
       palette: PAL.ice,
-      light: 2.0
+      light: 1.2
     });
-    const fx2 = createFx(chargeUp, {
+    const fx2 = createFx(manaBurst, {
       x: rx,
       y: ry,
-      palette: PAL.neon,
-      light: 2.2
-    });
-    const fx3 = createFx(manaBurst, {
-      x: rx,
-      y: ry,
-      palette: PAL.cyber,
-      light: 1.8
+      palette: PAL.arcane,
+      light: 1.1
     });
 
-    this.activeFxs.push(fx1, fx2, fx3);
+    this.activeFxs.push(fx1, fx2);
   }
 
   // Trigger Eclipse Loop (COSMIC ECLIPSE!)

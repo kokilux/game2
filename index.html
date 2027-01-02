@@ -51,6 +51,10 @@
           <div class="depth-badge">
             <span id="dungeon-floor-text">第 1 層</span>
           </div>
+          <div class="exploration-badge" title="全フロアを探索すると次の層へ進むポータルが開きます">
+            <span class="explore-icon">🗺️</span>
+            <span id="dungeon-explore-text">探索率 0%</span>
+          </div>
           <div class="shards-counter">
             <span class="shard-icon">💎</span>
             <span id="memory-shards-count">0</span>
@@ -83,16 +87,16 @@
               <div class="ctrl-hint-capsule">
                 <span>[WASD] 移動</span>
                 <span class="divider">·</span>
-                <span>[左Click長押し] 星脈魔法弾</span>
+                <span>[左クリック長押し] 星脈魔法弾</span>
                 <span class="divider">·</span>
-                <span>[Space / 右Click] 回避ダッシュ</span>
+                <span>[Space] 必殺技【儚き絶唱】</span>
               </div>
 
               <!-- Dedicated Signature Ultimate Action Card -->
-              <button class="ultimate-burst-card" id="btn-cast-ultimate" title="Eキーまたはクリックで発動: 儚き絶唱 (全画面Pixelfxフィニッシュ)">
+              <button class="ultimate-burst-card" id="btn-cast-ultimate" title="Spaceキーまたはクリックで発動: 儚き絶唱 (全画面Pixelfxフィニッシュ)">
                 <div class="ult-icon">🌌</div>
                 <div class="ult-info">
-                  <div class="ult-title">儚き絶唱 [E / Q / 1]</div>
+                  <div class="ult-title">儚き絶唱 [SPACE]</div>
                   <div class="ult-sub">敵を倒してゲージ100%で発動</div>
                 </div>
                 <div class="ult-charge-badge" id="ult-charge-text">100%</div>
@@ -152,6 +156,40 @@
           <div class="cutin-text-group">
             <div class="cutin-sub">泡沫の祈祷 · 最終絶唱</div>
             <div class="cutin-main">「世界が消えても、この記憶だけは……！」</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floor Clear Celebration Modal -->
+      <div id="floorclear-modal" class="modal-backdrop hidden">
+        <div class="modal-card floorclear-theme">
+          <div class="floorclear-portrait">
+            <img src="/assets/character_lapis.webp" alt="Lapis" />
+          </div>
+          <div class="modal-body">
+            <span class="floorclear-badge">FLOOR PURIFIED</span>
+            <h3 id="floorclear-title" class="modal-speaker" style="color: #38bdf8;">深淵階層 踏破完了</h3>
+            <p id="floorclear-dialogue" class="modal-dialogue">「素晴らしいです、旅人さん……！この階層の全ての忘却領域が晴れ渡りました。」</p>
+            
+            <div class="floorclear-stats-grid">
+              <div class="floorclear-stat-card">
+                <span class="stat-lbl">探索達成率</span>
+                <span class="stat-val" style="color: #4ade80;">100% COMPLETE</span>
+              </div>
+              <div class="floorclear-stat-card">
+                <span class="stat-lbl">獲得した記憶の雫</span>
+                <span class="stat-val" id="floorclear-shards" style="color: #38bdf8;">+50 💎</span>
+              </div>
+              <div class="floorclear-stat-card">
+                <span class="stat-lbl">心身の調律</span>
+                <span class="stat-val" style="color: #fde047;">HP全回復 & 魔力充填</span>
+              </div>
+            </div>
+
+            <button class="glass-btn primary glow" id="btn-next-floor" style="margin-top: 14px; width: 100%;">
+              <span>🌌</span>
+              <span id="btn-next-floor-text">次の深淵階層へ進む</span>
+            </button>
           </div>
         </div>
       </div>
