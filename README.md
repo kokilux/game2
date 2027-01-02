@@ -1,8 +1,10 @@
-# EPHÉMÈRE — 泡沫の残響 (Echo of Ephemera)
+# EPHÉMÈRE — 忘却の深淵ダンジョン (Echo of Ephemera)
 
-A one-screen browser game about weaving star veins before the world forgets itself.
-Drag across the concentric astral dial to link stars of the same colour; close a loop
-and the eclipse releases. Each depth hides a larger titan of oblivion.
+> **🎮 プレイはこちら (GitHub Pages): [https://kokilux.github.io/ephemere-abyss/](https://kokilux.github.io/ephemere-abyss/)**
+> *(リダイレクト前URL: [https://kokilux.github.io/game2/](https://kokilux.github.io/game2/))*
+
+忘却の深淵ダンジョンを巫女ラピスと共に踏破する、見下ろし視点（2D Top-down）の探索型アクションRPG。
+プロシージャル生成される広大なダンジョン、未踏エリアを記録するミニマップ、リアルタイム星脈魔法バトル、そしてフロア全域探索による深淵への階層降下。
 
 Built as a static, client-side game: vanilla JS modules + Canvas + Web Audio, bundled
 by Vite. No backend, no framework, no runtime dependencies beyond a confetti library.
@@ -22,17 +24,18 @@ npm run preview    # serve the built bundle
 
 Requires Node 20–22 (`engines` in package.json; `.nvmrc` pins 22).
 
-## How to play
+## How to play (操作方法 & ゲームシステム)
 
-| Action | Effect |
+| 操作 | アクション |
 | --- | --- |
-| Drag between stars of the same colour | Weave a chain; longer chains multiply damage |
-| Return to the first star (4+ links) | Close the orbit: **COSMIC ECLIPSE**, bonus damage and shards |
-| Tap the companion, Lapis | Voice line and a dialogue line |
-| 刻の逆行 (Reversal) | Rewinds time for 6 s: freezes the titan's countdown, +50% chain damage |
-| 天球調相 (Align) | Rotates the inner and outer orbits into alignment |
-| 儚き絶唱 (Burst) | Fires when resonance is full: a large percentage of the titan's max HP |
-| 追憶昇華 (Transcend) | Prestige: convert the run into permanent perks, then start again |
+| **W / A / S / D** | プレイヤー（巫女ラピス）の移動 |
+| **マウス移動** | 照準（星導の魔導杖の向き） |
+| **マウス左クリック長押し** | 星脈魔法弾の連射攻撃 |
+| **Space** | 必殺技【儚き絶唱】（ゲージ100%で発動、敵・弾丸を時間停止し全画面大ダメージ） |
+| **ミニマップ (画面右上)** | 探索した部屋・通路・ポータル位置をリアルタイム自動マッピング |
+| **フロア踏破ポータル** | 階層の全エリア（床タイル96%以上）を探索しきると開放され、次の深淵階層へ進む |
+| **記憶の祭壇** | 近づくことで古代の「記憶遺物（レリック）」を調律・獲得 |
+| **星の経験値オーブ** | 敵を倒して拾うとレベルアップし、ローグライクな3択強化を選択可能 |
 
 The titan's countdown pauses while a modal is open or the tab is in the background,
 so reading is never punished.
