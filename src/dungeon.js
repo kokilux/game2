@@ -1,7 +1,7 @@
 import { soundEngine } from '../sound.js';
 
 export class DungeonMap {
-  constructor(width = 54, height = 54, floor = 1) {
+  constructor(width = 72, height = 72, floor = 1) {
     this.width = width;
     this.height = height;
     this.floor = floor;
@@ -12,18 +12,24 @@ export class DungeonMap {
     this.enemies = [];
     this.items = [];
     this.relicAltars = [];
-    this.playerSpawn = { x: 27, y: 27 };
-    this.exitPortal = { x: 27, y: 27 };
+    this.playerSpawn = { x: 36, y: 36 };
+    this.exitPortal = { x: 36, y: 36 };
+
+    // Total explorable floor tiles count
+    this.totalFloorTiles = 0;
+    this.exploredFloorTiles = 0;
+    this.allExplored = false;
 
     this.generate();
   }
 
   generate() {
-    const roomCount = 7 + Math.min(5, this.floor);
-    const minSize = 7;
-    const maxSize = 13;
+    // 広大なダンジョン構造: 11〜15部屋
+    const roomCount = 11 + Math.min(4, this.floor);
+    const minSize = 8;
+    const maxSize = 15;
 
-    for (let i = 0; i < roomCount * 5; i++) {
+    for (let i = 0; i < roomCount * 7; i++) {
       if (this.rooms.length >= roomCount) break;
 
       const w = Math.floor(minSize + Math.random() * (maxSize - minSize));
@@ -70,6 +76,16 @@ export class DungeonMap {
     this.exitPortal = { x: exitRoom.cx, y: exitRoom.cy };
     this.tiles[this.exitPortal.y][this.exitPortal.x] = 2;
 
+    // Count all walkable floor tiles
+    this.totalFloorTiles = 0;
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (this.tiles[y][x] === 0 || this.tiles[y][x] === 2) {
+          this.totalFloorTiles++;
+        }
+      }
+    }
+
     this.populate();
   }
 
@@ -85,14 +101,19 @@ export class DungeonMap {
     let cx = x1;
     let cy = y1;
 
+    // 通路幅をゆったり拡張 (幅3タイル) してボスも引っかからず自由自在に突進追尾可能に
     while (cx !== x2) {
-      this.tiles[cy][cx] = 0;
-      this.tiles[Math.min(this.height - 2, cy + 1)][cx] = 0;
+      for (let offset = -1; offset <= 1; offset++) {
+        const py = Math.max(1, Math.min(this.height - 2, cy + offset));
+        this.tiles[py][cx] = 0;
+      }
       cx += (x2 > cx) ? 1 : -1;
     }
     while (cy !== y2) {
-      this.tiles[cy][cx] = 0;
-      this.tiles[cy][Math.min(this.width - 2, cx + 1)] = 0;
+      for (let offset = -1; offset <= 1; offset++) {
+        const px = Math.max(1, Math.min(this.width - 2, cx + offset));
+        this.tiles[cy][px] = 0;
+      }
       cy += (y2 > cy) ? 1 : -1;
     }
   }
@@ -107,7 +128,7 @@ export class DungeonMap {
       const isBossRoom = (i === this.rooms.length - 1);
 
       if (isBossRoom) {
-        // Boss Entity
+        // Boss Entity (当たり判定半径を15に最適化し、通路でもスタックせず獰猛に追尾)
         this.enemies.push({
           id: `boss_${this.floor}`,
           isBoss: true,
@@ -115,36 +136,78 @@ export class DungeonMap {
           name: this.floor % 2 === 0 ? '忘却の巨神・オブリビオン' : '黄昏の巨影・エコーゴーレム',
           x: room.cx * 32,
           y: room.cy * 32,
-          hp: 400 + this.floor * 220,
-          maxHp: 400 + this.floor * 220,
-          speed: 1.05 + this.floor * 0.08,
-          radius: 30,
-          atk: 15 + this.floor * 5,
+          hp: 750 + this.floor * 350,
+          maxHp: 750 + this.floor * 350,
+          speed: 2.2 + this.floor * 0.15, // 通路を駆け抜けて追いついてくるスピード
+          radius: 15, // 衝突判定はプレイヤー同様コンパクト(15px)にして通路完全突破可能
+          visualRadius: 36, // 見た目は巨大で迫力満点のまま描画
+          atk: 26 + this.floor * 7,
           attackCooldown: 0,
-          xpReward: 90 + this.floor * 30
+          xpReward: 140 + this.floor * 40
         });
       } else {
-        // Regular enemies: slimes (crawler) & eye-beasts (shooter)
-        const count = 2 + Math.floor(Math.random() * 2);
+        // Diverse Monster Types (エリート変異モンスターや攻撃速度の引き上げ)
+        const count = 3 + Math.floor(Math.random() * 3);
         for (let j = 0; j < count; j++) {
           const ex = (room.x + 1.5 + Math.random() * (room.w - 3)) * 32;
           const ey = (room.y + 1.5 + Math.random() * (room.h - 3)) * 32;
-          const isShooter = Math.random() < 0.45;
+
+          const rand = Math.random();
+          let type = 'slime';
+          let name = '忘却のスライム';
+          let hp = 60 + this.floor * 24;
+          let speed = 2.1; // 俊敏に接近
+          let atk = 14 + this.floor * 4;
+          let radius = 14;
+
+          if (rand < 0.28) {
+            type = 'eye';
+            name = '虚無の邪眼';
+            hp = 50 + this.floor * 20;
+            speed = 1.6;
+            atk = 16 + this.floor * 4.5;
+            radius = 15;
+          } else if (rand < 0.58) {
+            type = 'skeleton';
+            name = '深淵の魔剣士';
+            hp = 75 + this.floor * 30;
+            speed = 2.3;
+            atk = 18 + this.floor * 5;
+            radius = 16;
+          } else if (rand < 0.82) {
+            type = 'ghost';
+            name = '黄昏のレイス';
+            hp = 42 + this.floor * 18;
+            speed = 1.8;
+            atk = 17 + this.floor * 5;
+            radius = 13;
+          }
+
+          // 15%確率で強敵エリートモンスター化 (HP1.6倍・黄金オーラ・攻撃力UP)
+          const isElite = Math.random() < 0.18;
+          if (isElite) {
+            hp = Math.round(hp * 1.6);
+            atk = Math.round(atk * 1.35);
+            name = `変異・${name}`;
+          }
 
           this.enemies.push({
             id: `enemy_${i}_${j}`,
             isBoss: false,
-            type: isShooter ? 'eye' : 'slime',
-            name: isShooter ? '虚無の邪眼' : '忘却のスライム',
+            isElite,
+            type,
+            name,
             x: ex,
             y: ey,
-            hp: 35 + this.floor * 15,
-            maxHp: 35 + this.floor * 15,
-            speed: isShooter ? 1.05 : 1.35,
-            radius: isShooter ? 15 : 14,
-            atk: 7 + this.floor * 2.5,
-            attackCooldown: Math.random() * 50,
-            xpReward: 12 + this.floor * 4
+            hp,
+            maxHp: hp,
+            speed,
+            radius,
+            atk,
+            attackCooldown: Math.random() * 40,
+            xpReward: (15 + this.floor * 6) * (isElite ? 2 : 1),
+            dashState: 0,
+            teleportCooldown: 60 + Math.random() * 40
           });
         }
       }
@@ -175,11 +238,11 @@ export class DungeonMap {
 
   getRandomRelicName() {
     const relics = [
-      '黄昏の砂時計 (ダッシュ速度+25% & 再使用短縮)',
       '天球の星核 (通常魔法弾が2連射化)',
       '忘却の楔 (クリティカル率+25%)',
       '日蝕の結晶 (被弾時に自動で衝撃波反撃)',
-      '生命の泉香 (フロア移動時にHPが50%回復)'
+      '生命の泉香 (フロア移動時にHPが50%回復)',
+      '星脈の祈祷書 (必殺技チャージ速度+35%)'
     ];
     return relics[Math.floor(Math.random() * relics.length)];
   }
@@ -210,6 +273,21 @@ export class DungeonMap {
           }
         }
       }
+    }
+
+    // Update explored floor tiles percentage
+    let expCount = 0;
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if ((this.tiles[y][x] === 0 || this.tiles[y][x] === 2) && this.explored[y][x]) {
+          expCount++;
+        }
+      }
+    }
+    this.exploredFloorTiles = expCount;
+    // Considered all explored when >= 96% of walkable floor is discovered
+    if (this.totalFloorTiles > 0 && expCount / this.totalFloorTiles >= 0.96) {
+      this.allExplored = true;
     }
   }
 

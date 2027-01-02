@@ -33,12 +33,16 @@ export class ActionRpgEngine {
     this.isPaused = false;
     this.isGameOver = false;
     this.isFloorClearing = false;
+    this.timeStopTimer = 0; // 必殺技演出中の時間停止タイマー (敵の動き・攻撃・弾を完全停止)
 
     // Load Distinct Character Sprites
     this.lapisImg = new Image();
-    this.lapisImg.src = '/assets/character_lapis.webp';
+    this.lapisImg.src = '/assets/lapis_cutout.webp';
     this.bossImg = new Image();
     this.bossImg.src = '/assets/boss_oblivion_cutout.webp';
+
+    // Procedural Offscreen Sprite Generators for Consistent Vector-Art Granularity
+    this.mobSprites = this.generateMobSpriteCanvases();
 
     this.animTime = 0;
     this.bindEvents();
@@ -46,6 +50,151 @@ export class ActionRpgEngine {
 
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
+  }
+
+  generateMobSpriteCanvases() {
+    return {
+      slime: this.createRenderedSprite(32, 32, (ctx) => {
+        const grad = ctx.createRadialGradient(16, 16, 2, 16, 16, 14);
+        grad.addColorStop(0, '#38bdf8');
+        grad.addColorStop(0.5, '#0284c7');
+        grad.addColorStop(0.85, '#0f172a');
+        grad.addColorStop(1, '#030712');
+
+        ctx.beginPath();
+        ctx.arc(16, 17, 13, 0, Math.PI, false);
+        ctx.bezierCurveTo(2, 6, 10, 2, 16, 2);
+        ctx.bezierCurveTo(22, 2, 30, 6, 29, 17);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(16, 14, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#eab308';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(11, 12, 2.2, 0, Math.PI * 2);
+        ctx.arc(21, 12, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }),
+
+      eye: this.createRenderedSprite(40, 40, (ctx) => {
+        ctx.fillStyle = '#2e1065';
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(8, 20);
+        ctx.quadraticCurveTo(0, 8, 4, 28);
+        ctx.quadraticCurveTo(12, 24, 16, 22);
+        ctx.moveTo(32, 20);
+        ctx.quadraticCurveTo(40, 8, 36, 28);
+        ctx.quadraticCurveTo(28, 24, 24, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        const eyeGrad = ctx.createRadialGradient(20, 20, 2, 20, 20, 13);
+        eyeGrad.addColorStop(0, '#fde047');
+        eyeGrad.addColorStop(0.4, '#c084fc');
+        eyeGrad.addColorStop(0.8, '#1e1b4b');
+        eyeGrad.addColorStop(1, '#090514');
+
+        ctx.beginPath();
+        ctx.arc(20, 20, 13, 0, Math.PI * 2);
+        ctx.fillStyle = eyeGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#e9d5ff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        ctx.ellipse(20, 20, 2.5, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }),
+
+      skeleton: this.createRenderedSprite(36, 36, (ctx) => {
+        const helmGrad = ctx.createLinearGradient(8, 8, 28, 28);
+        helmGrad.addColorStop(0, '#475569');
+        helmGrad.addColorStop(0.5, '#1e293b');
+        helmGrad.addColorStop(1, '#020617');
+
+        ctx.beginPath();
+        ctx.arc(18, 16, 12, 0, Math.PI * 2);
+        ctx.fillStyle = helmGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(10, 10);
+        ctx.lineTo(4, 2);
+        ctx.lineTo(14, 8);
+        ctx.moveTo(26, 10);
+        ctx.lineTo(32, 2);
+        ctx.lineTo(22, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#f43f5e';
+        ctx.fillRect(11, 14, 14, 3);
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(6, 24, 7, 7);
+        ctx.fillRect(23, 24, 7, 7);
+      }),
+
+      ghost: this.createRenderedSprite(36, 36, (ctx) => {
+        const cowlGrad = ctx.createLinearGradient(18, 4, 18, 32);
+        cowlGrad.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
+        cowlGrad.addColorStop(0.6, 'rgba(2, 132, 199, 0.85)');
+        cowlGrad.addColorStop(1, 'rgba(6, 182, 212, 0.2)');
+
+        ctx.beginPath();
+        ctx.moveTo(6, 30);
+        ctx.bezierCurveTo(4, 12, 12, 4, 18, 4);
+        ctx.bezierCurveTo(24, 4, 32, 12, 30, 30);
+        ctx.quadraticCurveTo(24, 26, 18, 30);
+        ctx.quadraticCurveTo(12, 26, 6, 30);
+        ctx.fillStyle = cowlGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#a5f3fc';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#00e5ff';
+        ctx.beginPath();
+        ctx.arc(13, 15, 2.5, 0, Math.PI * 2);
+        ctx.arc(23, 15, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      })
+    };
+  }
+
+  createRenderedSprite(w, h, drawFn) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    drawFn(ctx);
+    return c;
   }
 
   bindEvents() {
@@ -56,11 +205,9 @@ export class ActionRpgEngine {
 
     window.addEventListener('keydown', (e) => {
       this.keys[e.key] = true;
+      // 必殺技はスペースキー[Space]（およびボタンクリック）のみで発動
       if (e.code === 'Space') {
         e.preventDefault();
-        this.player.performDash();
-      }
-      if (e.code === 'KeyE' || e.code === 'KeyQ' || e.key === '1') {
         this.castUltimate();
       }
     });
@@ -80,8 +227,6 @@ export class ActionRpgEngine {
         this.isMouseDown = true;
         soundEngine.init();
         soundEngine.startAmbientMusic();
-      } else if (e.button === 2) {
-        this.player.performDash();
       }
     });
 
@@ -99,6 +244,7 @@ export class ActionRpgEngine {
     }
 
     this.player.ultimate.charge = 0;
+    this.timeStopTimer = 110; // 必殺技発動中の演出間 (~1.8秒)、敵の移動・攻撃・弾丸を完全停止！
     soundEngine.playVoice('voice_burst');
     soundEngine.playBurstFanfare();
 
@@ -141,18 +287,22 @@ export class ActionRpgEngine {
     this.camera.x += (targetCamX - this.camera.x) * 0.1;
     this.camera.y += (targetCamY - this.camera.y) * 0.1;
 
-    // 2. Shooting on Mouse Hold (cadenced fire)
+    // 2. Shooting on Mouse Hold (cadenced fire: 1発の重みと狙いを重視)
     this.shootTimer++;
-    if (this.isMouseDown && this.shootTimer >= 12) { // Deliberate fire rate (5 shots/sec)
+    if (this.isMouseDown && this.shootTimer >= 22) { // 落ち着いた連射間隔 (~2.7発/秒) で弾幕感を排除
       this.shootTimer = 0;
       this.firePlayerStarlightShot();
     }
 
-    // 3. Projectiles
+    // 3. Projectiles (敵の弾丸は時間停止中は完全停止)
     this.updateProjectiles();
 
-    // 4. Enemies
-    this.updateEnemies();
+    // 4. Enemies (必殺技演出中は敵の行動・AI・攻撃を完全フリーズ)
+    if (this.timeStopTimer > 0) {
+      this.timeStopTimer--;
+    } else {
+      this.updateEnemies();
+    }
 
     // 5. Pickups & Altars
     this.updatePickups();
@@ -161,6 +311,10 @@ export class ActionRpgEngine {
     this.dungeon.updateVisibility(this.player.x, this.player.y, 11);
 
     // 7. Push UI HUD update
+    const explorePct = this.dungeon.totalFloorTiles > 0
+      ? Math.min(100, Math.round((this.dungeon.exploredFloorTiles / this.dungeon.totalFloorTiles) * 100))
+      : 0;
+
     if (this.ui.onUpdate) {
       this.ui.onUpdate({
         hp: Math.ceil(this.player.hp),
@@ -173,7 +327,9 @@ export class ActionRpgEngine {
         xpToNext: this.player.xpToNext,
         depth: this.floor,
         ultimate: this.player.ultimate,
-        relics: this.player.relics
+        relics: this.player.relics,
+        explorePct: explorePct,
+        allExplored: this.dungeon.allExplored
       });
     }
 
@@ -189,11 +345,12 @@ export class ActionRpgEngine {
     const worldMouseY = this.mousePos.y + this.camera.y;
     const angle = Math.atan2(worldMouseY - this.player.y, worldMouseX - this.player.x);
 
+    // 弾の数を絞り、1発1発を狙い撃つ重みのある設計へ (基本1発、星核時でもコンパクトな2発)
     let count = this.player.hasRelic('星核') ? 2 : 1;
-    let speed = 7.2;
+    let speed = 4.8;
 
     for (let i = 0; i < count; i++) {
-      const spread = (i - (count - 1) / 2) * 0.15;
+      const spread = (i - (count - 1) / 2) * 0.08;
       const shotAngle = angle + spread;
 
       this.projectiles.push({
@@ -201,7 +358,7 @@ export class ActionRpgEngine {
         y: this.player.y + Math.sin(angle) * 16,
         vx: Math.cos(shotAngle) * speed,
         vy: Math.sin(shotAngle) * speed,
-        radius: 4,
+        radius: 5,
         life: 55,
         dmg: this.player.atk,
         color: '#00e5ff'
@@ -227,17 +384,27 @@ export class ActionRpgEngine {
         const en = this.dungeon.enemies[j];
         const dist = Math.hypot(p.x - en.x, p.y - en.y);
         if (dist < en.radius + p.radius) {
-          let isCrit = Math.random() < (this.player.hasRelic('楔') ? 0.45 : 0.2);
+          // 初期状態ではクリティカル確率0%。レリック「忘却の楔」やレベルアップ恩恵「会心の星眼」で確率が上昇
+          let totalCritChance = (this.player.critChance || 0) + (this.player.hasRelic('楔') ? 0.35 : 0);
+          let isCrit = totalCritChance > 0 && Math.random() < totalCritChance;
           let finalDmg = p.dmg * (isCrit ? 1.8 : 1.0);
 
           en.hp -= finalDmg;
+          en.flashTimer = 8; // 白く明滅させてヒットを直感認識
           soundEngine.playHitSound(isCrit);
 
           const screenX = en.x - this.camera.x;
           const screenY = en.y - this.camera.y;
           this.pixelfx.playHit(screenX, screenY, isCrit);
 
-          this.addFloatingText(isCrit ? `CRIT! -${Math.round(finalDmg)}` : `-${Math.round(finalDmg)}`, en.x, en.y - 12, isCrit ? '#f43f5e' : '#fde047');
+          // 明確で見やすいダメージポップアップ表示
+          this.addFloatingText(
+            isCrit ? `CRIT ${Math.round(finalDmg)}` : `${Math.round(finalDmg)}`,
+            en.x,
+            en.y - 18,
+            isCrit ? '#ff0055' : '#fef08a',
+            isCrit ? 18 : 14
+          );
 
           if (en.hp <= 0) {
             this.handleEnemyDefeat(en, j);
@@ -249,24 +416,28 @@ export class ActionRpgEngine {
       }
     }
 
-    for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
-      const ep = this.enemyProjectiles[i];
-      ep.x += ep.vx;
-      ep.y += ep.vy;
-      ep.life--;
+    // 敵の弾丸: 必殺技発動演出中 (timeStopTimer > 0) は静止・停止させる
+    if (this.timeStopTimer <= 0) {
+      for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+        const ep = this.enemyProjectiles[i];
+        ep.x += ep.vx;
+        ep.y += ep.vy;
+        ep.life--;
 
-      if (this.dungeon.checkCollision(ep.x, ep.y, ep.radius) || ep.life <= 0) {
-        this.enemyProjectiles.splice(i, 1);
-        continue;
-      }
-
-      const dist = Math.hypot(ep.x - this.player.x, ep.y - this.player.y);
-      if (dist < this.player.radius + ep.radius) {
-        const dmgTaken = this.player.takeDamage(ep.dmg);
-        if (dmgTaken > 0) {
-          this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 16, '#ef4444');
+        if (this.dungeon.checkCollision(ep.x, ep.y, ep.radius) || ep.life <= 0) {
+          this.enemyProjectiles.splice(i, 1);
+          continue;
         }
-        this.enemyProjectiles.splice(i, 1);
+
+        const dist = Math.hypot(ep.x - this.player.x, ep.y - this.player.y);
+        if (dist < this.player.radius + ep.radius) {
+          const dmgTaken = this.player.takeDamage(ep.dmg);
+          if (dmgTaken > 0) {
+            this.player.flashTimer = 10;
+            this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 22, '#ef4444', 16);
+          }
+          this.enemyProjectiles.splice(i, 1);
+        }
       }
     }
   }
@@ -295,45 +466,155 @@ export class ActionRpgEngine {
     for (const en of this.dungeon.enemies) {
       const distToPlayer = Math.hypot(this.player.x - en.x, this.player.y - en.y);
 
-      if (distToPlayer < 260 || en.isBoss) {
+      if (distToPlayer < 320 || en.isBoss) {
         const angle = Math.atan2(this.player.y - en.y, this.player.x - en.x);
 
         if (en.type === 'eye') {
-          // Eye Shooter AI: Hover at range and shoot plasma
-          if (distToPlayer > 130) {
+          // 1. 虚無の邪眼 (Eye Shooter): 一定距離を保ちつつ誘導性の星脈プラズマを放つ
+          if (distToPlayer > 150) {
             en.x += Math.cos(angle) * en.speed;
             en.y += Math.sin(angle) * en.speed;
-          } else if (distToPlayer < 80) {
+          } else if (distToPlayer < 90) {
             en.x -= Math.cos(angle) * en.speed;
             en.y -= Math.sin(angle) * en.speed;
           }
 
           en.attackCooldown--;
           if (en.attackCooldown <= 0) {
-            en.attackCooldown = 80;
+            en.attackCooldown = 130;
             this.enemyProjectiles.push({
               x: en.x,
               y: en.y,
-              vx: Math.cos(angle) * 3.8,
-              vy: Math.sin(angle) * 3.8,
-              radius: 5,
-              life: 90,
+              vx: Math.cos(angle) * 3.0,
+              vy: Math.sin(angle) * 3.0,
+              radius: 6,
+              life: 95,
               dmg: en.atk,
               color: '#c084fc'
             });
           }
+        } else if (en.type === 'skeleton') {
+          // 2. 深淵の魔剣士 (Skeleton Knight): 接近し、一定距離で突進斬り(Dash Strike)を繰り出す
+          if (!en.dashState) en.dashState = 0;
+
+          if (en.dashState > 0) {
+            // 突進中
+            en.dashState--;
+            const dashSpeed = en.speed * 2.8;
+            const nx = en.x + Math.cos(en.dashAngle) * dashSpeed;
+            const ny = en.y + Math.sin(en.dashAngle) * dashSpeed;
+            if (!this.dungeon.checkCollision(nx, en.y, en.radius)) en.x = nx;
+            if (!this.dungeon.checkCollision(en.x, ny, en.radius)) en.y = ny;
+          } else {
+            // 通常歩行追尾
+            const nextX = en.x + Math.cos(angle) * en.speed;
+            const nextY = en.y + Math.sin(angle) * en.speed;
+            if (!this.dungeon.checkCollision(nextX, en.y, en.radius)) en.x = nextX;
+            if (!this.dungeon.checkCollision(en.x, nextY, en.radius)) en.y = nextY;
+
+            en.attackCooldown--;
+            if (en.attackCooldown <= 0 && distToPlayer < 140) {
+              en.attackCooldown = 90;
+              en.dashState = 14; // 突進発動
+              en.dashAngle = angle;
+            }
+          }
+
+          if (distToPlayer < en.radius + this.player.radius) {
+            const dmgTaken = this.player.takeDamage(en.atk);
+            if (dmgTaken > 0) {
+              this.player.flashTimer = 10;
+              this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 22, '#ef4444', 16);
+            }
+          }
+        } else if (en.type === 'ghost') {
+          // 3. 黄昏のレイス (Ghost / Wraith): 浮遊して障害物をすり抜けつつ、ワープしてカース呪弾を射出
+          en.x += Math.cos(angle) * en.speed;
+          en.y += Math.sin(angle) * en.speed;
+
+          en.teleportCooldown--;
+          if (en.teleportCooldown <= 0) {
+            en.teleportCooldown = 110;
+            // 短距離ワープ
+            const warpAngle = Math.random() * Math.PI * 2;
+            const warpDist = 70 + Math.random() * 50;
+            const wx = this.player.x + Math.cos(warpAngle) * warpDist;
+            const wy = this.player.y + Math.sin(warpAngle) * warpDist;
+            if (!this.dungeon.checkCollision(wx, wy, en.radius)) {
+              en.x = wx;
+              en.y = wy;
+              // ワープ直後に弾を発射
+              const fireAngle = Math.atan2(this.player.y - en.y, this.player.x - en.x);
+              this.enemyProjectiles.push({
+                x: en.x,
+                y: en.y,
+                vx: Math.cos(fireAngle) * 2.5,
+                vy: Math.sin(fireAngle) * 2.5,
+                radius: 5,
+                life: 100,
+                dmg: en.atk,
+                color: '#38bdf8'
+              });
+            }
+          }
+
+          if (distToPlayer < en.radius + this.player.radius) {
+            const dmgTaken = this.player.takeDamage(en.atk);
+            if (dmgTaken > 0) {
+              this.player.flashTimer = 10;
+              this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 22, '#ef4444', 16);
+            }
+          }
         } else {
-          // Slime or Boss Melee AI
+          // 4. 忘却のスライム (Slime) & ボス (Boss): 粘り強く前進・近接突進
           const nextX = en.x + Math.cos(angle) * en.speed;
           const nextY = en.y + Math.sin(angle) * en.speed;
 
           if (!this.dungeon.checkCollision(nextX, en.y, en.radius)) en.x = nextX;
           if (!this.dungeon.checkCollision(en.x, nextY, en.radius)) en.y = nextY;
 
-          if (distToPlayer < en.radius + this.player.radius) {
+          // ボスはプレイヤー直撃狙撃弾 + 扇状拡散弾を放ち、立ち止まっていると必ず被弾する
+          if (en.isBoss) {
+            en.attackCooldown--;
+            if (en.attackCooldown <= 0) {
+              en.attackCooldown = 120; // 攻撃間隔を短縮
+
+              // 1. プレイヤーの現在位置へ直撃する高速ターゲット弾 (立ち止まっていると必ず命中)
+              this.enemyProjectiles.push({
+                x: en.x,
+                y: en.y,
+                vx: Math.cos(angle) * 3.8,
+                vy: Math.sin(angle) * 3.8,
+                radius: 8,
+                life: 120,
+                dmg: en.atk * 1.2,
+                color: '#f43f5e'
+              });
+
+              // 2. 逃げ道を塞ぐ扇状の波状弾 (左右への移動・位置取りを強制)
+              for (let b = -2; b <= 2; b++) {
+                if (b === 0) continue;
+                const bAngle = angle + b * 0.28;
+                this.enemyProjectiles.push({
+                  x: en.x,
+                  y: en.y,
+                  vx: Math.cos(bAngle) * 3.2,
+                  vy: Math.sin(bAngle) * 3.2,
+                  radius: 6.5,
+                  life: 110,
+                  dmg: en.atk * 0.75,
+                  color: '#fb7185'
+                });
+              }
+            }
+          }
+
+          const bossTouch = en.isBoss ? 28 : (en.radius + this.player.radius);
+          if (distToPlayer < bossTouch) {
             const dmgTaken = this.player.takeDamage(en.atk);
             if (dmgTaken > 0) {
-              this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 16, '#ef4444');
+              this.player.flashTimer = 10;
+              this.addFloatingText(`-${Math.round(dmgTaken)}`, this.player.x, this.player.y - 22, '#ef4444', 16);
             }
           }
         }
@@ -385,42 +666,55 @@ export class ActionRpgEngine {
       }
     }
 
-    // Exit Portal
+    // Exit Portal: Only opens when all rooms/floor are thoroughly explored (100%探索完了)
     const portalX = this.dungeon.exitPortal.x * 32 + 16;
     const portalY = this.dungeon.exitPortal.y * 32 + 16;
     const distToPortal = Math.hypot(this.player.x - portalX, this.player.y - portalY);
 
     if (distToPortal < 24 && !this.isFloorClearing) {
-      this.descendNextFloor();
+      if (this.dungeon.allExplored) {
+        this.isFloorClearing = true;
+        this.isPaused = true;
+        if (this.ui.onFloorClear) {
+          this.ui.onFloorClear(this.floor, () => {
+            this.descendNextFloor();
+          });
+        } else {
+          this.descendNextFloor();
+        }
+      } else {
+        const pct = Math.round((this.dungeon.exploredFloorTiles / this.dungeon.totalFloorTiles) * 100);
+        this.addFloatingText(`未踏領域あり！ (探索率: ${pct}%) 全エリアを探索してください`, portalX, portalY - 24, '#fde047');
+      }
     }
   }
 
   descendNextFloor() {
-    this.isFloorClearing = true;
     this.floor++;
     soundEngine.playVoice('voice_greeting');
 
-    this.dungeon = new DungeonMap(52 + this.floor, 52 + this.floor, this.floor);
+    this.dungeon = new DungeonMap(70 + this.floor * 2, 70 + this.floor * 2, this.floor);
     this.player.x = this.dungeon.playerSpawn.x * 32;
     this.player.y = this.dungeon.playerSpawn.y * 32;
 
-    if (this.player.hasRelic('泉香')) {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.player.maxHp * 0.5);
-    } else {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
-    }
+    // Floor Clear Bonus: Full heal & Shard reward
+    this.player.hp = this.player.maxHp;
+    this.player.mana = this.player.maxMana;
+    this.player.shards += 50;
 
     this.projectiles = [];
     this.enemyProjectiles = [];
 
+    this.camera.x = this.player.x - this.width / 2;
+    this.camera.y = this.player.y - this.height / 2;
+
     this.addFloatingText(`黄昏第 ${this.floor} 層 到達`, this.player.x, this.player.y - 40, '#00e5ff');
-    setTimeout(() => {
-      this.isFloorClearing = false;
-    }, 600);
+    this.isPaused = false;
+    this.isFloorClearing = false;
   }
 
-  addFloatingText(text, x, y, color = '#ffffff') {
-    this.floatingTexts.push({ text, x, y, life: 40, maxLife: 40, color });
+  addFloatingText(text, x, y, color = '#ffffff', fontSize = 13) {
+    this.floatingTexts.push({ text, x, y, life: 42, maxLife: 42, color, fontSize });
   }
 
   render() {
@@ -450,17 +744,22 @@ export class ActionRpgEngine {
           this.ctx.strokeStyle = isVisible ? '#27385e' : '#141e33';
           this.ctx.strokeRect(screenX, screenY, 32, 32);
         } else if (tileType === 2) {
-          // Portal (Glowing vortex)
+          // Portal (Glowing vortex when fully explored, locked when not)
           this.ctx.fillStyle = '#0f172a';
           this.ctx.fillRect(screenX, screenY, 32, 32);
           this.ctx.save();
           this.ctx.beginPath();
           this.ctx.arc(screenX + 16, screenY + 16, 12, 0, Math.PI * 2);
-          this.ctx.fillStyle = '#9333ea';
-          this.ctx.shadowBlur = 16;
+          this.ctx.fillStyle = this.dungeon.allExplored ? '#9333ea' : '#475569';
+          this.ctx.shadowBlur = this.dungeon.allExplored ? 16 : 0;
           this.ctx.shadowColor = '#c084fc';
           this.ctx.fill();
           this.ctx.restore();
+
+          this.ctx.fillStyle = this.dungeon.allExplored ? '#fef08a' : '#94a3b8';
+          this.ctx.font = 'bold 9px sans-serif';
+          this.ctx.textAlign = 'center';
+          this.ctx.fillText(this.dungeon.allExplored ? '深淵ポータル [開放]' : 'ポータル [封鎖中:全域探索が必要]', screenX + 16, screenY - 8);
         } else {
           // Floor
           this.ctx.fillStyle = isVisible ? '#090d1a' : '#04060c';
@@ -545,73 +844,49 @@ export class ActionRpgEngine {
       const sx = en.x - this.camera.x;
       const sy = en.y - this.camera.y;
 
+      if (en.flashTimer > 0) en.flashTimer--;
+
       this.ctx.save();
+      if (en.flashTimer > 0) {
+        // Hit flash white outline
+        this.ctx.shadowBlur = 14;
+        this.ctx.shadowColor = '#ffffff';
+      }
+
       if (en.isBoss) {
         // Boss Titan: Draw Large Boss Illustration with breathing pulse
         const bossScale = 1 + Math.sin(this.animTime * 3) * 0.04;
         this.ctx.translate(sx, sy);
         this.ctx.scale(bossScale, bossScale);
         if (this.bossImg.complete) {
-          this.ctx.drawImage(this.bossImg, -36, -46, 72, 72);
+          this.ctx.drawImage(this.bossImg, -38, -48, 76, 76);
         } else {
           this.ctx.beginPath();
-          this.ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+          this.ctx.arc(0, 0, en.visualRadius || 34, 0, Math.PI * 2);
           this.ctx.fillStyle = '#f43f5e';
           this.ctx.fill();
         }
-      } else if (en.type === 'eye') {
-        // Winged Void Eye-Beast (羽毛と瞳孔をもつ邪眼モンスター)
-        this.ctx.translate(sx, sy);
-        // Shadow bat wings
-        const wingFlap = Math.sin(this.animTime * 8) * 6;
-        this.ctx.beginPath();
-        this.ctx.moveTo(-12, 0);
-        this.ctx.quadraticCurveTo(-20, -10 + wingFlap, -22, 4);
-        this.ctx.quadraticCurveTo(-14, 2, -10, 4);
-        this.ctx.moveTo(12, 0);
-        this.ctx.quadraticCurveTo(20, -10 + wingFlap, 22, 4);
-        this.ctx.quadraticCurveTo(14, 2, 10, 4);
-        this.ctx.fillStyle = '#4c1d95';
-        this.ctx.fill();
-
-        // Eye sphere & glowing iris
-        this.ctx.beginPath();
-        this.ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        this.ctx.fillStyle = '#1e1b4b';
-        this.ctx.fill();
-        this.ctx.strokeStyle = '#a855f7';
-        this.ctx.lineWidth = 2;
-        this.ctx.stroke();
-
-        this.ctx.beginPath();
-        this.ctx.arc(0, 0, 4, 0, Math.PI * 2);
-        this.ctx.fillStyle = '#c084fc';
-        this.ctx.shadowBlur = 8;
-        this.ctx.shadowColor = '#c084fc';
-        this.ctx.fill();
       } else {
-        // Slime Monster (プルプルと伸縮する粘液スライム)
-        const squishX = 1 + Math.sin(this.animTime * 6) * 0.15;
-        const squishY = 1 - Math.sin(this.animTime * 6) * 0.15;
+        // Render High-Fidelity Illustrated Mob Sprite (Lapis・Bossと同一の画風・グラデーション質感)
         this.ctx.translate(sx, sy);
-        this.ctx.scale(squishX, squishY);
+        const sprite = this.mobSprites[en.type] || this.mobSprites.slime;
+        const sw = sprite.width;
+        const sh = sprite.height;
 
-        this.ctx.beginPath();
-        this.ctx.arc(0, 2, 12, 0, Math.PI, false);
-        this.ctx.quadraticCurveTo(-12, -8, 0, -12);
-        this.ctx.quadraticCurveTo(12, -8, 12, 2);
-        this.ctx.fillStyle = '#0284c7';
-        this.ctx.shadowBlur = 8;
-        this.ctx.shadowColor = '#38bdf8';
-        this.ctx.fill();
+        // Subtle animation pulse
+        if (en.type === 'slime') {
+          const squish = 1 + Math.sin(this.animTime * 6) * 0.12;
+          this.ctx.scale(squish, 2 - squish);
+        } else if (en.type === 'ghost') {
+          const floatY = Math.sin(this.animTime * 5) * 3;
+          this.ctx.translate(0, floatY);
+        } else if (en.type === 'skeleton') {
+          if (en.dashState > 0) {
+            this.ctx.scale(1.2, 0.9);
+          }
+        }
 
-        // Slime eyes
-        this.ctx.fillStyle = '#ffffff';
-        this.ctx.fillRect(-5, -4, 3, 4);
-        this.ctx.fillRect(2, -4, 3, 4);
-        this.ctx.fillStyle = '#0f172a';
-        this.ctx.fillRect(-4, -3, 2, 2);
-        this.ctx.fillRect(3, -3, 2, 2);
+        this.ctx.drawImage(sprite, -sw / 2, -sh / 2);
       }
       this.ctx.restore();
 
@@ -623,8 +898,8 @@ export class ActionRpgEngine {
       this.ctx.fillStyle = en.isBoss ? '#f43f5e' : '#38bdf8';
       this.ctx.fillRect(sx - barW / 2, sy - en.radius - 12, barW * hpPct, 4);
 
-      if (en.isBoss) {
-        this.ctx.fillStyle = '#ffffff';
+      if (en.isBoss || en.isElite) {
+        this.ctx.fillStyle = en.isBoss ? '#fef08a' : '#f59e0b';
         this.ctx.font = 'bold 9.5px sans-serif';
         this.ctx.textAlign = 'center';
         this.ctx.fillText(en.name, sx, sy - en.radius - 16);
@@ -662,49 +937,87 @@ export class ActionRpgEngine {
     const psx = this.player.x - this.camera.x;
     const psy = this.player.y - this.camera.y;
 
-    for (const tr of this.player.trail) {
-      const tsx = tr.x - this.camera.x;
-      const tsy = tr.y - this.camera.y;
+    if (this.player.flashTimer > 0) {
+      this.player.flashTimer--;
       this.ctx.save();
-      this.ctx.globalAlpha = tr.alpha;
       this.ctx.beginPath();
-      this.ctx.arc(tsx, tsy, this.player.radius, 0, Math.PI * 2);
-      this.ctx.fillStyle = tr.color;
+      this.ctx.arc(psx, psy, this.player.radius + 5, 0, Math.PI * 2);
+      this.ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
       this.ctx.fill();
       this.ctx.restore();
     }
 
     this.ctx.save();
-    // Facing direction beam
+    // Facing direction beam & Star Staff
     this.ctx.beginPath();
     this.ctx.moveTo(psx, psy);
-    this.ctx.lineTo(psx + Math.cos(this.player.facingAngle) * 22, psy + Math.sin(this.player.facingAngle) * 22);
-    this.ctx.strokeStyle = 'rgba(0, 229, 255, 0.7)';
-    this.ctx.lineWidth = 2.5;
+    this.ctx.lineTo(psx + Math.cos(this.player.facingAngle) * 20, psy + Math.sin(this.player.facingAngle) * 20);
+    this.ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
+    this.ctx.lineWidth = 1.5;
     this.ctx.stroke();
 
-    // Lapis Character
-    this.ctx.beginPath();
-    this.ctx.arc(psx, psy, this.player.radius, 0, Math.PI * 2);
-    this.ctx.fillStyle = '#0f172a';
-    this.ctx.fill();
-    this.ctx.strokeStyle = '#00e5ff';
-    this.ctx.lineWidth = 2.5;
-    this.ctx.shadowBlur = 14;
-    this.ctx.shadowColor = '#00e5ff';
-    this.ctx.stroke();
+    // Lapis Character (巫女ラピス: ゲームの世界観公式アセットスプライトを直接描画)
+    this.ctx.save();
+    this.ctx.translate(psx, psy);
 
-    // Center Starlight Crystal
+    // Starlight Aura (足元に広がる神秘的な星脈の魔法陣オーラ)
+    this.ctx.save();
+    this.ctx.rotate(this.animTime * 1.2);
     this.ctx.beginPath();
-    this.ctx.arc(psx, psy, 4.5, 0, Math.PI * 2);
-    this.ctx.fillStyle = '#ffffff';
-    this.ctx.fill();
+    this.ctx.arc(0, 0, this.player.radius + 6, 0, Math.PI * 2);
+    this.ctx.strokeStyle = 'rgba(0, 229, 255, 0.4)';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.stroke();
+    // 4 points star sigil
+    for (let p = 0; p < 4; p++) {
+      const pAngle = (p * Math.PI) / 2;
+      this.ctx.fillStyle = '#fde047';
+      this.ctx.fillRect(Math.cos(pAngle) * (this.player.radius + 5) - 1.5, Math.sin(pAngle) * (this.player.radius + 5) - 1.5, 3, 3);
+    }
     this.ctx.restore();
 
-    // 7. Floating Text Numbers
+    // Official Lapis Cutout Sprite (UI・世界観と完全一致した美麗キャラクター)
+    if (this.lapisImg.complete) {
+      // Facing direction flip
+      const isFacingLeft = Math.cos(this.player.facingAngle) < 0;
+      this.ctx.save();
+      if (isFacingLeft) this.ctx.scale(-1, 1);
+
+      // Draw Character Sprite centered
+      const spriteW = 38;
+      const spriteH = 38;
+      this.ctx.shadowBlur = 10;
+      this.ctx.shadowColor = 'rgba(0, 229, 255, 0.6)';
+      this.ctx.drawImage(this.lapisImg, -spriteW / 2, -spriteH / 2 - 2, spriteW, spriteH);
+      this.ctx.restore();
+    } else {
+      // Fallback
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, this.player.radius, 0, Math.PI * 2);
+      this.ctx.fillStyle = '#0f172a';
+      this.ctx.fill();
+      this.ctx.strokeStyle = '#00e5ff';
+      this.ctx.lineWidth = 2.2;
+      this.ctx.stroke();
+    }
+
+    // Star-Wand Staff orb floating towards facing angle
+    const staffX = Math.cos(this.player.facingAngle) * 18;
+    const staffY = Math.sin(this.player.facingAngle) * 18;
+    this.ctx.beginPath();
+    this.ctx.arc(staffX, staffY, 3.5, 0, Math.PI * 2);
+    this.ctx.fillStyle = '#ffffff';
+    this.ctx.shadowBlur = 12;
+    this.ctx.shadowColor = '#00e5ff';
+    this.ctx.fill();
+
+    this.ctx.restore();
+    this.ctx.restore();
+
+    // 7. Floating Text Numbers (高コントラスト・くっきりしたダメージ数値表示)
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
-      ft.y -= 0.6;
+      ft.y -= 0.8;
       ft.life--;
       const alpha = ft.life / ft.maxLife;
 
@@ -712,16 +1025,82 @@ export class ActionRpgEngine {
       const fsy = ft.y - this.camera.y;
 
       this.ctx.save();
-      this.ctx.globalAlpha = alpha;
-      this.ctx.fillStyle = ft.color;
-      this.ctx.font = 'bold 12px sans-serif';
+      this.ctx.globalAlpha = Math.min(1, alpha * 1.3);
+      this.ctx.font = `900 ${ft.fontSize || 14}px sans-serif`;
       this.ctx.textAlign = 'center';
-      this.ctx.shadowBlur = 6;
-      this.ctx.shadowColor = '#000';
+
+      // Thick dark outline for readability
+      this.ctx.lineWidth = 3.5;
+      this.ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+      this.ctx.strokeText(ft.text, fsx, fsy);
+
+      this.ctx.fillStyle = ft.color;
+      this.ctx.shadowBlur = 8;
+      this.ctx.shadowColor = ft.color;
       this.ctx.fillText(ft.text, fsx, fsy);
       this.ctx.restore();
 
       if (ft.life <= 0) this.floatingTexts.splice(i, 1);
     }
+
+    // 8. In-Game Mini-Map HUD (右上ミニマップ: 一度探索した場所を記録表示)
+    this.renderMiniMap();
+  }
+
+  renderMiniMap() {
+    const mapSize = 110;
+    const padding = 12;
+    const mx = this.width - mapSize - padding;
+    const my = padding;
+
+    this.ctx.save();
+    // Background frame
+    this.ctx.fillStyle = 'rgba(6, 9, 22, 0.85)';
+    this.ctx.fillRect(mx, my, mapSize, mapSize);
+    this.ctx.strokeStyle = 'rgba(147, 197, 253, 0.35)';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.strokeRect(mx, my, mapSize, mapSize);
+
+    const scale = mapSize / this.dungeon.width;
+
+    // Draw explored tiles
+    for (let ty = 0; ty < this.dungeon.height; ty++) {
+      for (let tx = 0; tx < this.dungeon.width; tx++) {
+        if (!this.dungeon.explored[ty][tx]) continue;
+
+        const tileType = this.dungeon.tiles[ty][tx];
+        const px = mx + tx * scale;
+        const py = my + ty * scale;
+
+        if (tileType === 1) {
+          this.ctx.fillStyle = 'rgba(30, 41, 59, 0.9)';
+          this.ctx.fillRect(px, py, Math.ceil(scale), Math.ceil(scale));
+        } else if (tileType === 2) {
+          this.ctx.fillStyle = this.dungeon.allExplored ? '#a855f7' : '#64748b';
+          this.ctx.fillRect(px - 1, py - 1, Math.ceil(scale) + 2, Math.ceil(scale) + 2);
+        } else {
+          this.ctx.fillStyle = this.dungeon.visible[ty][tx] ? 'rgba(56, 189, 248, 0.55)' : 'rgba(30, 58, 110, 0.35)';
+          this.ctx.fillRect(px, py, Math.ceil(scale), Math.ceil(scale));
+        }
+      }
+    }
+
+    // Player icon (blinking cyan dot)
+    const pX = mx + (this.player.x / 32) * scale;
+    const pY = my + (this.player.y / 32) * scale;
+    this.ctx.beginPath();
+    this.ctx.arc(pX, pY, 2.8, 0, Math.PI * 2);
+    this.ctx.fillStyle = '#00e5ff';
+    this.ctx.shadowBlur = 6;
+    this.ctx.shadowColor = '#00e5ff';
+    this.ctx.fill();
+
+    // Map label / status
+    this.ctx.fillStyle = '#bae6fd';
+    this.ctx.font = 'bold 8.5px sans-serif';
+    this.ctx.textAlign = 'left';
+    this.ctx.fillText('MINI-MAP', mx + 5, my + 11);
+
+    this.ctx.restore();
   }
 }
